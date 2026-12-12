@@ -197,7 +197,7 @@ service:
 
 ### トレースからプロファイルにたどる
 
-最後に、遅いリクエストのトレースから、そのリクエストで動いていた関数まで追えるかを確かめました（2026 年 12 月 12 日、us-east-1 と us-west-2）。対象は Java だけです。サンプルにトレース ID とスパン ID を付けるのは ADOT Java エージェントで、eBPF profiler は[付けません](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-profiles-traces.html)。
+最後に、遅いリクエストのトレースから、そのリクエストで動いていた関数まで追えるかを確かめました。対象は Java だけです。サンプルにトレース ID とスパン ID を付けるのは ADOT Java エージェントで、eBPF profiler は[付けません](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-profiles-traces.html)。
 
 #### トレースを送る設定
 
