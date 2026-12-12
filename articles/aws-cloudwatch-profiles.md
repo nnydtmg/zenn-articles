@@ -44,7 +44,7 @@ OpenTelemetry では、メトリクス・ログ・トレースに続くシグナ
 
 運用の現場では、トレースで「このスパンが遅い」までは分かっても、「スパンの中のどの処理が遅いのか」は、結局アプリの担当者がローカルで再現してプロファイラを当てる、という流れになりがちでした。
 
-CloudWatch Profiles では、トレースを有効にしている場合、サンプリングされたトレースから対応するプロファイルのサンプルにたどれます。アラーム → メトリクス → トレース → プロファイルと、同じ CloudWatch の中で原因の関数まで追えるのは、運用側としてかなりうれしいポイントです。
+CloudWatch Profiles では、サンプリングされたトレースから、対応するプロファイルのサンプルにたどれます。ADOT Java エージェントで、プロファイルとトレースの両方を有効にしている場合です。アラーム → メトリクス → トレース → プロファイルと、同じ CloudWatch の中で原因の関数まで追えるのは、運用側としてかなりうれしいポイントです。
 
 ## 仕組み
 
@@ -100,7 +100,7 @@ ExecStart=/usr/bin/java -javaagent:/opt/aws-opentelemetry-agent/aws-opentelemetr
 - `OTEL_SERVICE_NAME` がそのままコンソールのサービス名になります
 - `OTEL_AWS_PROFILER_ENABLED` で CPU（wall-clock）、`OTEL_AWS_PROFILER_MEMORY_ENABLED` でメモリ割り当てを取ります
 - `OTEL_AWS_PROFILER_DATA_DIR` はプロファイラが一時ファイルを書く場所です。アプリの実行ユーザーが書き込めるディレクトリを指定します
-- 今回はプロファイルだけを見たいのでトレース・メトリクス・ログの送信は止めています。トレースからプロファイルにたどるなら、`OTEL_TRACES_EXPORTER` は止めずに X-Ray へ送る設定にします【要検証】
+- 今回はプロファイルだけを見たいのでトレース・メトリクス・ログの送信は止めています。トレースからプロファイルにたどる場合の設定は「トレースからプロファイルにたどる」の節に書きます
 
 #### Python・Node.js：アプリは環境変数を 1 つ足すだけ
 
@@ -163,7 +163,7 @@ service:
 5. 差分ビューで slow の時間帯と fast の時間帯を比べる
 6. `./destroy.sh` で削除
 
-費用はプレビュー中の CloudWatch Profiles が無料で、EC2・パブリック IPv4・EBS を合わせておよそ 1 日 $1 です（us-east-1、2026 年 12 月時点）。SSH もインバウンドの穴も不要で、切り替えは SSM Run Command で行います。
+費用はプレビュー中の CloudWatch Profiles が無料で、EC2・パブリック IPv4・EBS を合わせておよそ 1 日 $1 です（us-east-1、2026 年 12 月時点）。`./trace.sh on` の間は、スパンの取り込みと保存の料金が別にかかります。SSH もインバウンドの穴も不要で、切り替えは SSM Run Command で行います。
 
 ### 見えたもの
 
@@ -197,7 +197,75 @@ service:
 ![差分フレームグラフ。unique_customers_slow が Added で表示](/images/aws-cloudwatch-profiles/06_diff_flamegraph.png)
 *差分フレームグラフ。unique_customers_slow が Added で表示*
 
-【要検証：トレースからプロファイルにたどれるか（今回の環境はトレース未設定）】
+### トレースからプロファイルにたどる
+
+最後に、遅いリクエストのトレースから、そのリクエストで動いていた関数まで追えるかを確かめました（2026 年 12 月 12 日、us-east-1 と us-west-2）。対象は Java だけです。サンプルにトレース ID とスパン ID を付けるのは ADOT Java エージェントで、eBPF profiler は[付けません](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-profiles-traces.html)。
+
+#### トレースを送る設定
+
+止めていたトレースの送信を、次の環境変数で有効にします。検証環境では `./trace.sh on` で切り替わります。
+
+```
+Environment=OTEL_TRACES_EXPORTER=otlp
+Environment=OTEL_TRACES_SAMPLER=parentbased_always_on
+Environment=OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf
+Environment=OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=https://xray.us-east-1.amazonaws.com/v1/traces
+Environment=OTEL_EXPORTER_OTLP_TRACES_HEADERS=x-aws-log-group=/cw-profiles-verify/spans,x-aws-log-stream=profiles-demo-java
+```
+
+- 送り先は X-Ray の OTLP エンドポイントです。ADOT Java エージェントが SigV4 で署名するので、インスタンスロールの権限だけで送れます
+- `x-aws-log-group` と `x-aws-log-stream` を付けると、スパンは指定したロググループに入ります。この方法では Transaction Search を有効にする必要がありません。ロググループは先に作っておきます
+- `OTEL_EXPORTER_OTLP_PROTOCOL` のような全シグナル共通の変数は、プロファイルの送信にも使われます。トレース専用の `OTEL_EXPORTER_OTLP_TRACES_*` で指定します
+
+なお、`OTEL_TRACES_EXPORTER=none` でも、サンプルにはトレース ID が付いていました。止まるのはスパンの送信だけなので、ID は分かっても対応するトレースを開けません。
+
+#### CloudWatch コンソールで絞り込む
+
+`GET /api/report` のようなリクエストの種類ごとなら、プロファイル画面の「その他のサンプルラベル」にある `operation` で絞り込めます。`GET /api/report` を選ぶと、アイドルスレッドの待ち時間が除かれ、時間の約 75% が `buildCsvSlow`、約 20% が `sumOrdersSlow` だと分かりました。どちらも遅い実装の関数です。
+
+![operation で GET /api/report に絞り込んだ Java の wall-clock プロファイル](/images/aws-cloudwatch-profiles/07_operation_filter.png)
+*operation で GET /api/report に絞り込んだ Java の wall-clock プロファイル*
+
+1 つのトレースに絞るには、Label に `__trace_id__`、値にトレース ID を入力します。次の画面は 13 ミリ秒かかった 1 リクエストのメモリ割り当てです。88.5 MB のうち 92.66% を `buildCsvSlow` が占めています。
+
+![トレース ID で 1 リクエストに絞り込んだ Java のメモリ割り当て](/images/aws-cloudwatch-profiles/08_trace_id_console.png)
+*トレース ID で 1 リクエストに絞り込んだ Java のメモリ割り当て*
+
+`__trace_id__` は入力候補に出ず、確認した範囲では公式ドキュメントにも記載がありません。プレビュー中に変わる可能性があります。
+
+プロファイルのクエリ API でも、同じラベルで絞り込めました。紐付いたトレース ID の一覧は、[SelectHeatmap](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Profiles-query-heatmap.html) で取得できます。検証環境の `./spans.sh` はこの API を使っています。
+
+#### CloudWatch Omni でトレースから開く
+
+トレースの画面からそのままプロファイルへ移るには、CloudWatch Omni を使います。トレースを開き、**Analyze** → **Analyze profiles** と進みます。
+
+![CloudWatch Omni のトレース画面と Analyze メニュー](/images/aws-cloudwatch-profiles/09_omni_analyze_menu.png)
+*CloudWatch Omni のトレース画面と Analyze メニュー*
+
+すると、このトレースに紐付いたサンプルだけのフレームグラフが開きます。条件には、先ほどと同じ `__trace_id__` が入っていました。
+
+![CloudWatch Omni でトレースから開いたプロファイル](/images/aws-cloudwatch-profiles/10_omni_trace_profile.png)
+*CloudWatch Omni でトレースから開いたプロファイル*
+
+このリクエストは Java アプリを再起動した直後のもので、クラスの読み込みが多く出ています。
+
+ただし、最初の構成ではこの画面が開かず、Omni のエージェントがサービス全体のプロファイルを分析する動作になりました。公式ドキュメントでは、プロファイルがトレースに紐付いていない場合の動作です。
+
+原因はプロファイルタイプにあると考えています。ADOT 側の `wall` とメモリ割り当てには紐付いていましたが、`process_cpu` は eBPF profiler のデータだけで、トレース ID がありませんでした。`OTEL_AWS_PROFILER_MODE=cpu` を設定し、ADOT からも `process_cpu` を送ると開けました。この結果から、Omni は `process_cpu` の紐付けを見ていると推測しています。`cpu` にすると `wall` は取れなくなります。
+
+#### Omni は必須か
+
+トレースとプロファイルの紐付けに、Omni は必須ではありませんでした。確認には、Omni のスペースがなく Transaction Search も無効な us-west-2 に作った同じ環境を使いました。CloudWatch コンソールと API の両方で、1 つのトレースに絞り込めています。
+
+| やりたいこと | CloudWatch コンソール | クエリ API | CloudWatch Omni |
+| --- | --- | --- | --- |
+| リクエストの種類で絞る（`operation`） | できる | できる | 未確認 |
+| 1 つのトレースに絞る | できる（`__trace_id__` を手入力） | できる | できる |
+| トレースの画面からプロファイルへ移る | 導線が見つからなかった | 対象外 | できる |
+
+[Amazon CloudWatch のよくある質問](https://aws.amazon.com/cloudwatch/faqs/)には、X-Ray の遅いトレーススパンからフレームグラフへ移動できると書かれています。今回は CloudWatch コンソールのトレース詳細、スパン詳細、アクションメニューを確認しましたが、プロファイルへのリンクはありませんでした。ユーザーガイドで手順が説明されているのは Omni だけです。
+
+Omni を設定すると、ドメインとスペース、IAM ロール、AWS Config のサービスリンクレコーダーが作られ、Transaction Search などのアカウント設定も変わります。スタックを消しても残るので、検証用のアカウントで試すのがよいと思います。
 
 ## ハマりどころ・注意点
 
@@ -205,6 +273,7 @@ service:
 - **OTLP のプロファイル形式はまだ開発版**：受け付けるのは development version 1 のみです。仕様の変更に追従が必要になる可能性があります
 - **async-profiler は単体で送れない**：署名ができないため、CloudWatch エージェントか Collector を経由させます（libcurl も必要）
 - **Java 以外は eBPF profiler を自分で動かす**：ADOT の profiler は Java 専用です。eBPF profiler は署名しないので CloudWatch エージェント経由で送り、`service.name` が付かないプロセスは `unknown_service` に入ります。既定は on-CPU 時間だけなので、待ちやメモリを見たい場合は Java 側のプロファイラを使います。Collector の resource processor でプロセスの環境変数から service.name を付ける設定は効き、Python・Node.js とも狙ったサービス名で表示されました
+- **トレースにたどれるのは ADOT Java エージェントのプロファイルだけ**：eBPF profiler のサンプルにはトレース ID が付かないので、Python と Node.js は 1 つのトレースに絞れません
 - **Java は 2 つのプロファイラのデータが同じサービスに入った**：eBPF profiler はホスト上の全プロセスを見るので Java も対象になります。eBPF 側には別のサービス名を付けたつもりでしたが、実際は ADOT 側と同じ profiles-demo-java に入り、cpu のプロファイルタイプが増えました。eBPF 側の cpu はほぼ libjvm のフレームなので、Java の関数名は ADOT 側で見るのがよさそうです
 
 ## 運用目線で思うこと
@@ -220,6 +289,7 @@ service:
 - CloudWatch Profiles で、OTel のプロファイルを CloudWatch に集めて「どの関数が重いか」まで見られるようになった
 - 差分ビューで、遅くなった時間帯に増えた関数をコードを読まずに特定できた
 - Java は ADOT で関数名まで、Python は eBPF でも関数名まで読めた一方、Node.js は一部にとどまった
+- Java は、Omni を使わなくても CloudWatch コンソールで 1 つのトレースのプロファイルに絞り込めた。トレースの画面から直接開くには Omni を使う
 - まだプレビューで、形式や料金は今後の発表を確認したい
 
 ## 参考
@@ -227,5 +297,8 @@ service:
 - [［アップデート］CloudWatch が profiles をサポートしました（DevelopersIO）](https://dev.classmethod.jp/articles/cloudwatch-profiles/)
 - [Amazon CloudWatch now supports profiles (preview)（AWS What's New）](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-cloudwatch-profiles-preview/)
 - [Profiles in Amazon CloudWatch（Amazon CloudWatch ユーザーガイド）](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Profiles.html)
+- [Go from a trace to a profile（Amazon CloudWatch ユーザーガイド）](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-profiles-traces.html)
+- [Sending spans to your own log group（Amazon CloudWatch ユーザーガイド）](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Transaction-Search-custom-log-group.html)
+- [Set up Omni for a single account（Amazon CloudWatch ユーザーガイド）](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-set-up-omni-for-a-single-account.html)
 - [Profiles（OpenTelemetry ドキュメント）](https://opentelemetry.io/docs/concepts/signals/profiles/)
 - [2026年版・AWSでOpenTelemetryを始めるなら—CloudWatch OTLPサポートを起点に考えてみる（Zenn）](https://zenn.dev/nnydtmg/articles/aws-otel-2026)
