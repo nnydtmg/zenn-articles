@@ -172,15 +172,15 @@ CloudWatch エージェントは OTLP を受けるだけの設定です。
 ![プロファイリングされたサービスの一覧](/images/aws-cloudwatch-profiles/01_services.png)
 *プロファイリングされたサービスの一覧*
 
-**Python（eBPF、on-CPU）**：フレームグラフで `generate_orders` → `<listcomp>` → `randrange` が太く出て、関数名まで普通に読めました。
-
-![Python のフレームグラフ（eBPF、on-CPU）](/images/aws-cloudwatch-profiles/02_python_flamegraph.png)
-*Python のフレームグラフ（eBPF、on-CPU）*
-
 **Java（ADOT、wall-clock）**：何もしていないスレッドの待ち時間が大半を占め、そのままではアプリの処理が埋もれました（後述）。
 
 ![Java の wall-clock フレームグラフ（ADOT）](/images/aws-cloudwatch-profiles/03_java_wallclock.png)
 *Java の wall-clock フレームグラフ（ADOT）*
+
+**Python（eBPF、on-CPU）**：フレームグラフで `generate_orders` → `<listcomp>` → `randrange` が太く出て、関数名まで普通に読めました。
+
+![Python のフレームグラフ（eBPF、on-CPU）](/images/aws-cloudwatch-profiles/02_python_flamegraph.png)
+*Python のフレームグラフ（eBPF、on-CPU）*
 
 **Node.js（eBPF、on-CPU）**：大半は `libnode` のアドレス表示で、JS の関数名（`buildReport`、`generateOrders` など）は一部だけでした。
 
