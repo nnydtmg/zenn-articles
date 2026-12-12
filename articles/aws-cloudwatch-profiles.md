@@ -182,7 +182,7 @@ CloudWatch エージェントは OTLP を受けるだけの設定です。
 ![Python のフレームグラフ（eBPF、on-CPU）](/images/aws-cloudwatch-profiles/02_python_flamegraph.png)
 *Python のフレームグラフ（eBPF、on-CPU）*
 
-**Node.js（eBPF、on-CPU）**：大半は `libnode` のアドレス表示で、JS の関数名（`buildReport`、`generateOrders` など）は一部だけでした。
+**Node.js（eBPF、on-CPU）**：`buildReport` や `generateOrders` のような JS の関数名も出ましたが、大半は `libnode.so.127+0x274aa73` のようなアドレスでした。幅の広いフレームでもアドレスのままなので、表示が省略されているのではなく、関数名に変換できていない状態です。
 
 ![Node.js のフレームグラフ（eBPF、on-CPU）](/images/aws-cloudwatch-profiles/04_node_flamegraph.png)
 *Node.js のフレームグラフ（eBPF、on-CPU）*
