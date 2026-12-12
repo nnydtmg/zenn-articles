@@ -209,6 +209,8 @@ CloudWatch エージェントは OTLP を受けるだけの設定です。
 
 最後に、遅いリクエストのトレースから、そのリクエストで動いていた関数まで追えるかを確かめました。対象は Java だけです。今回の構成でサンプルにトレース ID とスパン ID を付けられるのは、ADOT Java エージェントだけです（[Go from a trace to a profile](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-profiles-traces.html)）。eBPF profiler はアプリの外からスタックを読むので、単体ではどのリクエストの処理中なのかが分かりません。
 
+先に通常の CloudWatch コンソールでの見え方、続いて CloudWatch Omni での見え方を書きます。
+
 #### トレースを送る設定
 
 止めていたトレースの送信を、次の環境変数で有効にします。検証環境では `./trace.sh on` で切り替わります。
@@ -243,9 +245,15 @@ Environment=OTEL_EXPORTER_OTLP_TRACES_HEADERS=x-aws-log-group=/cw-profiles-verif
 
 プロファイルのクエリ API でも、同じラベルで絞り込めました。紐付いたトレース ID の一覧は [SelectHeatmap](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Profiles-query-heatmap.html) で取得できます。検証環境の `./spans.sh` はこの API を使っています。
 
-#### CloudWatch Omni でトレースから開く
+ここまでの絞り込みに CloudWatch Omni は必要ありません。Omni のスペースがなく Transaction Search も無効な環境で確認してみました。CloudWatch コンソールと API の両方で、1 つのトレースに絞り込めています。
 
-トレースの画面からそのままプロファイルへ移るには、CloudWatch Omni を使います。トレースを開き、**Analyze** → **Analyze profiles** と進みます。
+一方、トレースの画面から直接プロファイルへ移るリンクは、CloudWatch コンソールでは見つかりませんでした。[Amazon CloudWatch のよくある質問](https://aws.amazon.com/cloudwatch/faqs/)には、X-Ray の遅いトレーススパンからフレームグラフへ移動できると書かれています。今回はトレース詳細、スパン詳細、アクションメニューを確認しましたが、プロファイルへのリンクはありませんでした。ユーザーガイドで手順が説明されているのは Omni だけです。
+
+#### CloudWatch Omni で見る
+
+CloudWatch Omni で見ると、入り口と見えるものが変わります。CloudWatch コンソールではプロファイル画面にトレース ID を手入力しましたが、Omni ではトレースの画面からそのままプロファイルへ移れます。トレースの画面にはリクエストの所要時間とスパンのタイムラインが並び、**Analyze** メニューにはプロファイルのほかにログとメトリクスの分析もあります。
+
+プロファイルを見るには、トレースを開いて **Analyze** → **Analyze profiles** と進みます。
 
 ![CloudWatch Omni のトレース画面と Analyze メニュー](/images/aws-cloudwatch-profiles/09_omni_analyze_menu.png)
 *CloudWatch Omni のトレース画面と Analyze メニュー*
@@ -264,7 +272,7 @@ Environment=OTEL_EXPORTER_OTLP_TRACES_HEADERS=x-aws-log-group=/cw-profiles-verif
 
 2. 切り替えたあとのリクエストのトレースを Omni で開き、もう一度 **Analyze** → **Analyze profiles** と進みます
 
-今度は、このトレースに紐付いたサンプルだけのフレームグラフが開きました。条件には先ほどと同じ `__trace_id__` が入っていました。
+今度は、このトレースのフレームグラフが開きました。条件には CloudWatch コンソールで手入力したのと同じ `__trace_id__` が自動で入り、このトレースに紐付いたサンプルだけを表示しているという案内も出ます。
 
 ![CloudWatch Omni でトレースから開いたプロファイル](/images/aws-cloudwatch-profiles/10_omni_trace_profile.png)
 *CloudWatch Omni でトレースから開いたプロファイル*
@@ -273,17 +281,15 @@ Environment=OTEL_EXPORTER_OTLP_TRACES_HEADERS=x-aws-log-group=/cw-profiles-verif
 
 なお、`cpu` の間は `wall` を取れません。wall-clock を見たいときは `OTEL_AWS_PROFILER_MODE` を外して、既定の `wall` に戻します。検証環境では `./trace.sh on` で戻ります。
 
-#### Omni は必須か
+#### CloudWatch コンソールと Omni の違い
 
-トレースとプロファイルの紐付けに、Omni は必須ではありませんでした。Omni のスペースがなく Transaction Search も無効な環境で確認してみました。CloudWatch コンソールと API の両方で、1 つのトレースに絞り込めています。
+1 つのトレースに絞って見るだけなら、CloudWatch コンソールで足ります。トレースの画面から直接プロファイルへ移りたいときに Omni を使います。
 
 | やりたいこと | CloudWatch コンソール | クエリ API | CloudWatch Omni |
 | --- | --- | --- | --- |
 | リクエストの種類で絞る（`operation`） | できる | できる | 未確認 |
 | 1 つのトレースに絞る | できる（`__trace_id__` を手入力） | できる | できる |
 | トレースの画面からプロファイルへ移る | 導線が見つからなかった | 対象外 | できる |
-
-[Amazon CloudWatch のよくある質問](https://aws.amazon.com/cloudwatch/faqs/)には、X-Ray の遅いトレーススパンからフレームグラフへ移動できると書かれています。今回は CloudWatch コンソールのトレース詳細、スパン詳細、アクションメニューを確認しましたが、プロファイルへのリンクはありませんでした。ユーザーガイドで手順が説明されているのは Omni だけです。
 
 Omni を設定すると、ドメインとスペース、IAM ロール、AWS Config のサービスリンクレコーダーが作られ、Transaction Search などのアカウント設定も変わります。これらは検証環境のスタックを消しても残るので、検証用のアカウントで試すのがよいと思います。
 
