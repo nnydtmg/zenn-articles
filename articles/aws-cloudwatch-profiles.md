@@ -66,12 +66,12 @@ ADOT Java エージェントでプロファイルとトレースの両方を有�
 
 ### 構成
 
-EC2 1 台（Amazon Linux 2023）に、同じ「遅い処理」を持つ小さな Web アプリを Java・Python・Node.js の 3 つで動かし、プロファイラの違いを比べました。
+EC2 1 台（Amazon Linux 2023）で、注文データからレポートを作る小さな Web アプリを Java・Python・Node.js の 3 つで動かし、プロファイラの違いを比べました。どのアプリにも、同じレポートを作る速い実装と遅い実装を用意しています。
 
 - Java：ADOT Java エージェント 2.32.0（wall-clock とメモリ割り当て）
 - Python / Node.js：OpenTelemetry eBPF profiler 0.167.0（on-CPU）。ADOT の profiler は Java 専用なので、Java 以外はこれを使います
 - 送信はどちらも同じホストの CloudWatch エージェント経由（OTLP/HTTP を 127.0.0.1:4318 で受信し、インスタンスロールで署名）
-- 負荷スクリプトが常に 3 つのアプリを叩き、コマンド 1 つで「遅い実装」に切り替えて、処理が遅くなる時間帯を作れるようにしました
+- 負荷スクリプトが常に 3 つのアプリを叩き、コマンド 1 つで速い実装から遅い実装に切り替えて、処理が遅くなる時間帯を作れるようにしました
 
 ![検証環境の構成図](/images/aws-cloudwatch-profiles/00_architecture.png)
 *検証環境の構成*
