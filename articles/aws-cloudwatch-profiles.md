@@ -275,7 +275,7 @@ Omni を設定すると、ドメインとスペース、IAM ロール、AWS Conf
 - OTLP のプロファイル形式はまだ開発版で、受け付けるのは development version 1 のみです。仕様の変更に追従が必要になる可能性があります
 - async-profiler は署名ができないため単体では送れず、CloudWatch エージェントか Collector を経由させます（libcurl も必要）
 - ADOT の profiler は Java 専用なので、Java 以外は eBPF profiler を自分で動かします。eBPF profiler は署名しないので CloudWatch エージェント経由で送り、`service.name` が付かないプロセスは `unknown_service` に入ります。既定は on-CPU 時間だけなので、待ちやメモリを見たい場合は Java 側のプロファイラを使います。Collector の resource processor でプロセスの環境変数から service.name を付けるように設定すると、Python・Node.js とも狙ったサービス名で表示されました
-- トレースにたどれるのは ADOT Java エージェントのプロファイルだけです。eBPF profiler のサンプルにはトレース ID が付かないので、Python と Node.js は 1 つのトレースに絞れません
+- トレースからたどれるのは ADOT Java エージェントのプロファイルだけです。eBPF profiler のサンプルにはトレース ID が付かないので、Python と Node.js は 1 つのトレースに絞れません
 - Java は 2 つのプロファイラのデータが同じサービスに入りました。eBPF profiler はホスト上の全プロセスを見るので Java も対象になります。eBPF 側には別のサービス名を付けたつもりでしたが、実際は ADOT 側と同じ profiles-demo-java に入り、cpu のプロファイルタイプが増えました。eBPF 側の cpu はほぼ libjvm のフレームなので、Java の関数名は ADOT 側で見るのがよさそうです
 
 ## 運用目線で思うこと
@@ -286,7 +286,7 @@ Omni を設定すると、ドメインとスペース、IAM ロール、AWS Conf
 
 **Application Signals との組み合わせ**：EKS では、すでに Application Signals が注入している ADOT Java エージェントに設定を足す形で有効にできます。Application Signals を使っている環境なら導入のハードルはかなり低そうです。
 
-**これからに期待すること**：今後 Lambda や複数ランタイムの統合など、もう少し検証やアップデートを待ちたいと思います。
+**これからに期待すること**：Lambda への対応や複数ランタイムの統合など、今後のアップデートを待ちたいと思います。
 
 ## まとめ
 
