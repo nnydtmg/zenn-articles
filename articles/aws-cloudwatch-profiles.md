@@ -14,7 +14,7 @@ published: false
 
 エージェント関連の発表が目立った今年の re:Invent ですが、CloudWatch 好きとして見逃せなかったのが **CloudWatch Profiles**（パブリックプレビュー）です。
 
-今年の夏に「[2026年版・AWSでOpenTelemetryを始めるなら—CloudWatch OTLPサポートを起点に考えてみる](https://zenn.dev/nnydtmg/articles/aws-otel-2026)」という記事を書きました。そこではトレース・ログ・メトリクスを「どの経路で CloudWatch に送るか」を整理しましたが、プロファイルには触れていません。今回はその続きとして、OTel でトレース・メトリクス・ログに続くシグナルとして仕様化が進んでいるプロファイルを CloudWatch で見てみます。
+今年の夏に「[2026年版・AWSでOpenTelemetryを始めるなら—CloudWatch OTLPサポートを起点に考えてみる](https://zenn.dev/nnydtmg/articles/aws-otel-2026)」という記事を書きました。そこではトレース・ログ・メトリクスを「どの経路で CloudWatch に送るか」を整理しました。今回はその続編として、OTel でトレース・メトリクス・ログに続くシグナルとして仕様化が進んでいるプロファイルを CloudWatch で見てみます。
 
 この記事で分かることは次の 3 つです。
 
