@@ -1,5 +1,5 @@
 {
-  "$comment": "scripts/check-writing.mjs が読み込む自動チェック用の語彙リスト。level は must(MUST FIX) / should(Nice-to-have) / info(Nitpicking)。行末に <!-- writing-check-ignore --> を付けた行はチェックしない。追加するときは feedback-log.md にも記録する。",
+  "$comment": "scripts/check-writing.mjs が読み込む自動チェック用の語彙リスト。level は must(MUST FIX) / should(Nice-to-have) / info(Nitpicking)。minCount を付けたルールは、1 記事でその回数以上出たときだけ 1 件にまとめて知らせる。行末に <!-- writing-check-ignore --> を付けた行はチェックしない。追加するときは feedback-log.md にも記録する。",
   "rules": [
     { "id": "dash", "pattern": "——|—", "level": "must", "reason": "ダッシュは前後の論理関係（対比・理由・補足）を読者に推測させる", "suggest": "「ではなく」「なぜなら」などの言葉か、読点・句点に置き換える" },
     { "id": "shizukani", "pattern": "静かに", "level": "should", "reason": "音と関係ない文脈の「静かに」は意味が曖昧", "suggest": "徐々に／気づかないうちに／エラーを出さずに" },
@@ -18,6 +18,18 @@
     { "id": "tokasu", "pattern": "(ルール|境界|責任)が溶け", "level": "info", "reason": "比喩の意味が曖昧", "suggest": "曖昧になる／形骸化する" },
     { "id": "sodateru", "pattern": "(台帳|ドキュメント|仕組み|ルール)を育て", "level": "info", "reason": "比喩の意味が曖昧", "suggest": "整備する／追記していく" },
     { "id": "kochira-link", "pattern": "\\[(こちら|ここ|これ)\\]\\(", "level": "should", "reason": "リンク先が分からず、再利用時に情報が失われる", "suggest": "リンク先のページ名をリンクテキストにする" },
-    { "id": "ex-dot", "pattern": "\\bex\\.\\s", "level": "info", "reason": "ex は「前の」の意味。例示は e.g.", "suggest": "e.g. または「例:」" }
+    { "id": "ex-dot", "pattern": "\\bex\\.\\s", "level": "info", "reason": "ex は「前の」の意味。例示は e.g.", "suggest": "e.g. または「例:」" },
+    { "id": "kore-koko", "pattern": "(?:^|(?<=[。！？]))\\s*(?:これ|ここ)、", "level": "info", "reason": "「これ、」「ここ、」で読者の注意を引く演出になりやすい", "suggest": "指している内容を主語にして 1 文で書く（筆者の素の口調なら無視してよい）" },
+    { "id": "tannaru", "pattern": "単なる[^。]{1,25}(?:では|じゃ)(?:なく|ない|ありません)", "level": "should", "reason": "対立していないものを対比にしていることが多い", "suggest": "何であるかだけを書く。読者の誤解を実際に正すときだけ残す" },
+    { "id": "juyo-dewanaku", "pattern": "(?:重要|大切|大事|必要|問われている)なの(?:は|が)[^。]*ではなく", "level": "should", "reason": "対立していないものを対比にしていることが多い", "suggest": "「〜が重要です」と書き、理由を添える。読者の誤解を実際に正すときだけ残す" },
+    { "id": "teaser", "pattern": "ここからが本題|話はそう単純|答えはシンプル|実は、?逆(?:な|です|で)|意外と見落とし", "level": "info", "reason": "期待をあおるだけで、情報が増えない", "suggest": "消して、次の文の内容をそのまま書く" },
+    { "id": "maeoki", "pattern": "端的に言[うえ]|一言で(?:言|表)|順を追って|徹底解説|一度立ち止まって|大前提として|わかりやすく解説|分かりやすく解説", "level": "info", "reason": "前置きや宣言で、情報が増えない", "suggest": "消して、内容から書き始める" },
+    { "id": "teikei-intro", "pattern": "近年、|そんな中、|耳にする機会が増え|注目を集めている", "level": "info", "reason": "どの記事にも付けられる導入になりやすい", "suggest": "筆者が何をきっかけに、何を確かめたかったかを書く" },
+    { "id": "teikei-outro", "pattern": "今後の動向に|可能性は無限|小さな一歩から|ますます重要に", "level": "info", "reason": "どの記事にも付けられる締めになりやすい", "suggest": "この検証で分かったこと、次に試すことを書く" },
+    { "id": "kodai", "pattern": "飛躍的|画期的|革新的|ゲームチェンジャー|パラダイムシフト|羅針盤|架け橋|切り拓", "level": "should", "reason": "効果を盛る言葉や、対応関係の分からない比喩", "suggest": "何がどれだけ変わったかを書く" },
+    { "id": "ippanron", "pattern": "ケースバイケース|自社の状況に|それぞれにメリットとデメリット|専門家の間でも|適切な設定を行うことが", "level": "should", "reason": "誰でも書ける一般論で、読者が判断できない", "suggest": "どの条件なら何を選ぶか、筆者の判断と理由を書く" },
+    { "id": "eigo-inyofu", "pattern": "[“”]", "level": "info", "reason": "英語式の引用符", "suggest": "「」を使うか、外す" },
+    { "id": "kyocho-kurikaeshi", "pattern": "非常に|極めて|格段に|かなり|しっかり|ちゃんと|圧倒的", "level": "info", "minCount": 5, "reason": "強調の言葉が 1 記事に何度も出ている", "suggest": "筆者の実感として残す箇所を選び、ほかは数値や具体的な変化にする" },
+    { "id": "chusho-kurikaeshi", "pattern": "本質|解像度|深掘り|言語化|俯瞰|最適化|シームレス|柔軟|堅牢", "level": "info", "minCount": 4, "reason": "抽象的な言葉が 1 記事に何度も出ている", "suggest": "何を指しているかを具体的に書く（技術用語としての「最適化」などは無視してよい）" }
   ]
 }

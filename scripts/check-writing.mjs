@@ -20,6 +20,8 @@ const LABEL = { must: "MUST FIX", should: "Nice-to-have", info: "Nitpicking" };
 const IGNORE = "writing-check-ignore";
 const MAX_SENTENCE = 100;
 const MAX_PARAGRAPH = 300;
+const MAX_BOLD_LABELS = 4; // 太字ラベル付きの箇条書きが続く数
+const MAX_RULERS = 3; // 本文中の水平線の数
 
 const args = process.argv.slice(2);
 const strict = args.includes("--strict");
@@ -56,6 +58,17 @@ function checkFile(path) {
   let inFront = lines[0]?.trim() === "---";
   let fence = null;
   let para = []; // { no, text }
+  const counts = new Map(); // minCount 付きルールの出現箇所
+  let boldLabels = []; // 連続する「- **ラベル**：説明」の行番号
+  const rulers = [];
+
+  const flushBoldLabels = () => {
+    if (boldLabels.length >= MAX_BOLD_LABELS) {
+      add(boldLabels[0], 1, "info", "bold-label-list", `${boldLabels.length} 項目`,
+        "箇条書きの全項目に太字のラベルが付いている", "ラベルを外して 1 文にするか、地の文か表にする（用語や設定項目の一覧なら無視してよい）");
+    }
+    boldLabels = [];
+  };
 
   const flushParagraph = () => {
     if (para.length === 0) return;
@@ -105,6 +118,12 @@ function checkFile(path) {
       flushParagraph();
       return;
     }
+    if (/^\s*([-*+]|\d+\.)\s+\*\*[^*]+\*\*/.test(raw)) boldLabels.push(no);
+    else if (raw.trim() !== "" && !/^\s{2,}/.test(raw)) flushBoldLabels();
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(raw)) rulers.push(no);
+    if (/^\s*(#+|[-*+]|\d+\.)\s+(\*\*)?(?![\d#*])\p{Emoji_Presentation}|^\s*(#+|[-*+]|\d+\.)\s+(\*\*)?[⚠✔✏]/u.test(raw)) {
+      add(no, 1, "info", "emoji-label", raw.trim().slice(0, 20), "見出しや箇条書きの先頭に絵文字がある", "絵文字を外す。注意点は :::message を使う");
+    }
 
     // 引用ブロックは他者の原文なので表現のチェック対象外（style-rules.md / japanese-check.md の方針）
     if (/^\s*>/.test(raw)) {
@@ -122,6 +141,11 @@ function checkFile(path) {
         if (r.id === "dash" && labelDash && m.index === labelDash[0].length - labelDash[3].length) {
           add(no, m.index + 1, "info", "dash-label", m[0], "リスト項目の区切りのダッシュ",
             "「：」で区切るか、説明を文にする（参考資料リストなら無視してよい）");
+          continue;
+        }
+        if (r.minCount) {
+          if (!counts.has(r)) counts.set(r, []);
+          counts.get(r).push({ no, col: m.index + 1, text: m[0] });
           continue;
         }
         add(no, m.index + 1, r.level, r.id, m[0], r.reason, r.suggest);
@@ -143,6 +167,17 @@ function checkFile(path) {
     }
   });
   flushParagraph();
+  flushBoldLabels();
+  if (rulers.length >= MAX_RULERS) {
+    add(rulers[0], 1, "info", "ruler-overuse", `${rulers.length} 本（L${rulers.join(", L")}）`,
+      "水平線が多い", "話題の切れ目は見出しで示す");
+  }
+  for (const [r, hits] of counts) {
+    if (hits.length < r.minCount) continue;
+    const words = [...new Set(hits.map((h) => h.text))].join("／");
+    const where = [...new Set(hits.map((h) => `L${h.no}`))].join(", ");
+    add(hits[0].no, hits[0].col, r.level, r.id, `${words} 計 ${hits.length} 回（${where}）`, r.reason, r.suggest);
+  }
   return findings;
 }
 
