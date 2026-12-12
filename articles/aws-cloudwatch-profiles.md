@@ -207,7 +207,7 @@ CloudWatch エージェントは OTLP を受けるだけの設定です。
 
 ### トレースからプロファイルにたどる
 
-最後に、遅いリクエストのトレースから、そのリクエストで動いていた関数まで追えるかを確かめました。対象は Java だけです。サンプルにトレース ID とスパン ID を付けるのは ADOT Java エージェントで、eBPF profiler は付けません（[Go from a trace to a profile](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-profiles-traces.html)）。
+最後に、遅いリクエストのトレースから、そのリクエストで動いていた関数まで追えるかを確かめました。対象は Java だけです。今回の構成でサンプルにトレース ID とスパン ID を付けられるのは、ADOT Java エージェントだけです（[Go from a trace to a profile](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-profiles-traces.html)）。eBPF profiler はアプリの外からスタックを読むので、単体ではどのリクエストの処理中なのかが分かりません。
 
 #### トレースを送る設定
 
