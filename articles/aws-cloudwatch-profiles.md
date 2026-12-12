@@ -6,8 +6,6 @@ topics: ["aws", "cloudwatch", "opentelemetry", "observability", "profiling"]
 published: false
 ---
 
-<!-- AWS Community Builders Advent Calendar 2026（12/22）の下書きです。【実体験を追記】【要検証】の箇所はご自身で埋めてください。画像はアカウント ID が写るヘッダーを切り取ってあります。 -->
-
 ## はじめに
 
 この記事は [AWS Community Builders Advent Calendar 2026](https://qiita.com/advent-calendar/2026/aws-community-builders) の 22日目の記事です。
