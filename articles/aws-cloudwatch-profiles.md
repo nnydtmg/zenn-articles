@@ -1,5 +1,5 @@
 ---
-title: "CloudWatch Profiles を触ってみた：OpenTelemetry で「どの関数が重いか」まで CloudWatch で追う"
+title: "CloudWatch Profiles で「どの関数が重いか」まで追ってみた"
 emoji: "🔥"
 type: "tech" # tech: 技術記事 / idea: アイデア
 topics: ["aws", "cloudwatch", "opentelemetry", "observability", "profiling"]
