@@ -14,19 +14,21 @@ published: false
 
 とある SIer でインフラの設計・構築をしている ryosaan（@hr0hr57）です。AWS Community Builder（Cloud Operations）として活動していて、OpsJAWS の運営もしています。好きな AWS サービスは CloudWatch です。
 
-今年は re:Invent 2026 に現地参加してきました。【実体験を追記：現地で印象に残ったこと、Community Builder として参加したイベントなどを1〜2文】
-
 エージェント関連の発表が目立った今年の re:Invent ですが、CloudWatch 好きとして見逃せなかったのが **CloudWatch Profiles**（パブリックプレビュー）です。
 
-今年の夏に「[2026年版・AWSでOpenTelemetryを始めるなら—CloudWatch OTLPサポートを起点に考えてみる](https://zenn.dev/nnydtmg/articles/aws-otel-2026)」という記事を書きました。そこではトレース・ログ・メトリクスを「どの経路で CloudWatch に送るか」を整理しましたが、プロファイルには触れていません。今回はその続きとして、OTel の 4 つ目のシグナルであるプロファイルを CloudWatch で見てみます。
+今年の夏に「[2026年版・AWSでOpenTelemetryを始めるなら—CloudWatch OTLPサポートを起点に考えてみる](https://zenn.dev/nnydtmg/articles/aws-otel-2026)」という記事を書きました。そこではトレース・ログ・メトリクスを「どの経路で CloudWatch に送るか」を整理しましたが、プロファイルには触れていません。今回はその続きとして、OTel でトレース・メトリクス・ログに続くシグナルとして仕様化が進んでいるプロファイルを CloudWatch で見てみます。
 
-- **知りたいこと**：前回はトレースで「どのスパンが遅いか」まで。今回はそのスパンの中の「どの関数が重いか」まで見ます
-- **送り方**：前回は SDK から直接送る構成がいちばん軽い、という結論でした。今回は eBPF profiler が自分で署名できないため、CloudWatch エージェント経由で送ります
-- **検証の形**：前回は ECS Fargate の Java で構成の選び方を整理しました。今回は EC2 で Java・Python・Node.js を並べ、差分ビューで原因の関数を探します
+この記事で分かることは次の 3 つです。
+
+- **トレースの先まで追う方法**：トレースで分かる「どのスパンが遅いか」から、さらにスパンの中の「どの関数が重いか」まで CloudWatch で確認する流れ
+- **プロファイルの送り方**：ADOT Java エージェントと eBPF profiler の設定、それぞれのデータを CloudWatch エージェント経由で送る構成
+- **ランタイムごとの見え方**：EC2 上の Java・Python・Node.js でフレームグラフに何が出るか、差分ビューで遅くなった関数を見つける手順
 
 ## CloudWatch Profiles とは
 
-CloudWatch Profiles は、アプリケーションを動かしたまま継続的にプロファイルを取り、「どの関数が CPU やメモリを使っているか」を CloudWatch のコンソールで見られる機能です。2026年11月末にパブリックプレビューとして公開されました。
+CloudWatch Profiles は、アプリケーションを動かしたまま継続的にプロファイルを取り、「どの関数が CPU やメモリを使っているか」を CloudWatch のコンソールで見られる機能です。2026年11月29日に[パブリックプレビューとして公開](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-cloudwatch-profiles-preview/)されました。
+
+ここでいうプロファイルは、OpenTelemetry（OTel）で仕様化が進んでいるシグナルの 1 つです。OTel のドキュメントによると、ログ・メトリクス・トレースはそれぞれ「何が起きたか」「システム全体で何が起きているか」「リクエストがどう流れたか」に答えます。これに対してプロファイルは「どのコードがリソースを消費しているか」に答えるシグナルです。仕様のステータスは 2026年12月時点でまだ Alpha です。CloudWatch で扱ううれしさは、後述の「なぜ運用者にうれしいのか」で説明します。
 
 扱えるプロファイルは次のとおりです。
 
@@ -38,11 +40,11 @@ CloudWatch Profiles は、アプリケーションを動かしたまま継続的
 
 ## なぜ運用者にうれしいのか
 
-OpenTelemetry では、メトリクス・ログ・トレースに続く4つ目のシグナルとしてプロファイルの仕様化が進んでいます。CloudWatch Profiles は、この OTLP のプロファイルデータを受け取れるのが大きな特徴です。
+OpenTelemetry では、メトリクス・ログ・トレースに続くシグナルとしてプロファイルの仕様化が進んでいます。CloudWatch Profiles は、この OTLP のプロファイルデータを受け取れるのが大きな特徴です。
 
 運用の現場では、トレースで「このスパンが遅い」までは分かっても、「スパンの中のどの処理が遅いのか」は、結局アプリの担当者がローカルで再現してプロファイラを当てる、という流れになりがちでした。
 
-CloudWatch Profiles では、トレースを有効にしている場合、サンプリングされたトレースから対応するプロファイルのサンプルにたどれます。アラーム → メトリクス → トレース → プロファイルと、同じ CloudWatch の中で原因の関数まで追えるのは、運用側としてかなりうれしいポイントです。【実体験を追記：過去に「スパンの中身が分からず困った」経験があれば1文】
+CloudWatch Profiles では、トレースを有効にしている場合、サンプリングされたトレースから対応するプロファイルのサンプルにたどれます。アラーム → メトリクス → トレース → プロファイルと、同じ CloudWatch の中で原因の関数まで追えるのは、運用側としてかなりうれしいポイントです。
 
 ## 仕組み
 
@@ -73,7 +75,8 @@ EC2 1 台（Amazon Linux 2023）に、同じ「遅い処理」を持つ小さな
 - 送信はどちらも同じホストの CloudWatch エージェント経由（OTLP/HTTP を 127.0.0.1:4318 で受信し、インスタンスロールで署名）
 - 負荷スクリプトが常に 3 つのアプリを叩き、コマンド 1 つで「遅い実装」に切り替えて問題期間を作れるようにしました
 
-【構成図を貼る】
+![検証環境の構成図](/images/aws-cloudwatch-profiles/00_architecture.png)
+*検証環境の構成*
 
 ### アプリケーション側の設定ポイント
 
@@ -145,7 +148,7 @@ service:
 }
 ```
 
-- プロファイルを受けられるのは 1.300075.0 以降です。Amazon Linux 2023 の dnf で入る版では足りないことがあり、その場合は S3 の最新版を入れます
+- プロファイルを受けられるのは 1.300075.0 以降です。Amazon Linux 2023 の dnf で入るバージョンでは足りないことがあり、その場合は S3 の最新バージョンを入れます
 - 受信は `127.0.0.1` だけにして、ホストの外から OTLP を受けないようにしています
 - インスタンスロールには `CloudWatchAgentServerPolicy` を付けました。`cloudwatch:PutProfileRecords` はこのポリシーに含まれています
 
@@ -199,32 +202,30 @@ service:
 ## ハマりどころ・注意点
 
 - **Wall-clock プロファイルはそのままだと読みにくい**：何もしていないスレッドの待ち時間が大半を占めて、アプリの処理が埋もれます。`thread.state`（例：RUNNABLE）で絞り込むと読めるようになります
-- **東京リージョン**：対応リージョンには ap-northeast-1 が含まれていますが、公開直後はコンソールに Profiles の画面が出ていなかったという報告があります【要検証：自分の環境でどうだったか】
 - **OTLP のプロファイル形式はまだ開発版**：受け付けるのは development version 1 のみです。仕様の変更に追従が必要になる可能性があります
 - **async-profiler は単体で送れない**：署名ができないため、CloudWatch エージェントか Collector を経由させます（libcurl も必要）
 - **Java 以外は eBPF profiler を自分で動かす**：ADOT の profiler は Java 専用です。eBPF profiler は署名しないので CloudWatch エージェント経由で送り、`service.name` が付かないプロセスは `unknown_service` に入ります。既定は on-CPU 時間だけなので、待ちやメモリを見たい場合は Java 側のプロファイラを使います。Collector の resource processor でプロセスの環境変数から service.name を付ける設定は効き、Python・Node.js とも狙ったサービス名で表示されました
 - **Java は 2 つのプロファイラのデータが同じサービスに入った**：eBPF profiler はホスト上の全プロセスを見るので Java も対象になります。eBPF 側には別のサービス名を付けたつもりでしたが、実際は ADOT 側と同じ profiles-demo-java に入り、cpu のプロファイルタイプが増えました。eBPF 側の cpu はほぼ libjvm のフレームなので、Java の関数名は ADOT 側で見るのがよさそうです
-- **Node.js は JS の関数名が一部しか出ない**：on-CPU の大半が libnode のアドレスで表示されました。【要検証：Node 側の設定で関数名が出るようになるか】
 
 ## 運用目線で思うこと
 
-**常時有効にするか**：継続プロファイリングは、障害が起きてから仕込むのではなく、普段から取っておけることに価値があります。一方でオーバーヘッドと料金は気になるところです。GA 後の料金体系は、OpsJAWS#38 で Network Firewall Proxy を紹介したときと同じく「GA の料金設定に要注目」です。なお、プレビュー中は CloudWatch Profiles 自体に追加料金はかからず、公式ではオーバーヘッドは CPU 約 2% とされています。
+**常時有効にするか**：継続プロファイリングは、障害が起きてから仕込むのではなく、普段から取っておけることに価値があります。一方でオーバーヘッドと料金は気になるところです。GA 後の料金体系は変わる可能性があるので注意が必要です。なお、プレビュー中は CloudWatch Profiles 自体に追加料金はかからず、公式ではオーバーヘッドは CPU 約 2% とされています。
 
 **Application Signals との組み合わせ**：EKS ではすでに Application Signals が注入している ADOT Java エージェントに設定を足す形で有効にできます。Application Signals を使っている環境なら導入のハードルはかなり低そうです。
 
-**これからに期待すること**：【自分の意見を追記：Lambda 対応、Java 以外の言語、ログ・メトリクスとの横断検索など】
+**これからに期待すること**：今後 Lambda や複数ランタイムの統合など、もう少し検証やアップデートを待ちたいと思います。
 
 ## まとめ
 
 - CloudWatch Profiles で、OTel のプロファイルを CloudWatch に集めて「どの関数が重いか」まで見られるようになった
 - 差分ビューで、遅くなった時間帯に増えた関数をコードを読まずに特定できた
 - Java は ADOT で関数名まで、Python は eBPF でも関数名まで読めた一方、Node.js は一部にとどまった
-- まだプレビューで、形式や東京リージョンの対応、料金は今後の発表を確認したい
-
-明日 23日目は【担当者名】さんです！
+- まだプレビューで、形式や料金は今後の発表を確認したい
 
 ## 参考
 
 - [［アップデート］CloudWatch が profiles をサポートしました（DevelopersIO）](https://dev.classmethod.jp/articles/cloudwatch-profiles/)
-- 【公式の What's New とドキュメントへのリンクを追加】
+- [Amazon CloudWatch now supports profiles (preview)（AWS What's New）](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-cloudwatch-profiles-preview/)
+- [Profiles in Amazon CloudWatch（Amazon CloudWatch ユーザーガイド）](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Profiles.html)
+- [Profiles（OpenTelemetry ドキュメント）](https://opentelemetry.io/docs/concepts/signals/profiles/)
 - [2026年版・AWSでOpenTelemetryを始めるなら—CloudWatch OTLPサポートを起点に考えてみる（Zenn）](https://zenn.dev/nnydtmg/articles/aws-otel-2026)
