@@ -182,7 +182,7 @@ CloudWatch エージェントは OTLP を受けるだけの設定です。
 ![Python のフレームグラフ（eBPF、on-CPU）](/images/aws-cloudwatch-profiles/02_python_flamegraph.png)
 *Python のフレームグラフ（eBPF、on-CPU）*
 
-**Node.js（eBPF、on-CPU）**：`buildReport` や `generateOrders` のような JS の関数名も出ましたが、大半は `libnode.so.127+0x274aa73` のようなアドレスでした。幅の広いフレームでもアドレスのままなので、表示が省略されているのではなく、関数名に変換できていない状態です。
+**Node.js（eBPF、on-CPU）**：`buildReport` や `generateOrders` のような JS の関数名は読めましたが、一部 `libnode.so.127+0x274aa73` のようにアドレスのまま表示されるものがありました。
 
 ![Node.js のフレームグラフ（eBPF、on-CPU）](/images/aws-cloudwatch-profiles/04_node_flamegraph.png)
 *Node.js のフレームグラフ（eBPF、on-CPU）*
@@ -292,7 +292,7 @@ Omni を設定すると、ドメインとスペース、IAM ロール、AWS Conf
 
 - CloudWatch Profiles で、OTel のプロファイルを CloudWatch に集めて「どの関数が重いか」まで見られるようになった
 - 差分ビューで、遅くなった時間帯に増えた関数をコードを読まずに特定できた
-- Java は ADOT で関数名まで、Python は eBPF でも関数名まで読めた一方、Node.js は一部にとどまった
+- Java は ADOT で関数名まで、Python は eBPF でも関数名まで読めた一方、Node.js は一部アドレスのまま表示されるものがあった
 - Java は Omni を使わなくても CloudWatch コンソールで 1 つのトレースのプロファイルに絞り込めた。トレースの画面から直接開くには Omni を使う
 - まだプレビューで、形式や料金は今後の発表を確認したい
 
