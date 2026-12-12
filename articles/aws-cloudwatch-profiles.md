@@ -42,7 +42,7 @@ OpenTelemetry では、メトリクス・ログ・トレースに続くシグナ
 
 運用の現場では、トレースで「このスパンが遅い」までは分かっても、「スパンの中のどの処理が遅いのか」は、結局アプリの担当者がローカルで再現してプロファイラを当てる、という流れになりがちでした。
 
-CloudWatch Profiles では、サンプリングされたトレースから、対応するプロファイルのサンプルにたどれます。ADOT Java エージェントで、プロファイルとトレースの両方を有効にしている場合です。アラーム → メトリクス → トレース → プロファイルと、同じ CloudWatch の中で原因の関数まで追えるのは、運用側としてかなりうれしいポイントです。
+ADOT Java エージェントでプロファイルとトレースの両方を有効にしていれば、サンプリングされたトレースから、対応するプロファイルのサンプルにたどれます。アラーム → メトリクス → トレース → プロファイルと、同じ CloudWatch の中で原因の関数まで追えるのは、運用側としてかなりうれしいポイントです。
 
 ## 仕組み
 
@@ -197,7 +197,7 @@ service:
 
 ### トレースからプロファイルにたどる
 
-最後に、遅いリクエストのトレースから、そのリクエストで動いていた関数まで追えるかを確かめました（2026 年 12 月 12 日、us-east-1 と us-west-2）。対象は Java だけです。サンプルにトレース ID とスパン ID を付けるのは ADOT Java エージェントで、eBPF profiler は[付けません](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-profiles-traces.html)。
+最後に、遅いリクエストのトレースから、そのリクエストで動いていた関数まで追えるかを確かめました。対象は Java だけです。サンプルにトレース ID とスパン ID を付けるのは ADOT Java エージェントで、eBPF profiler は[付けません](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-profiles-traces.html)。
 
 #### トレースを送る設定
 
@@ -240,20 +240,22 @@ Environment=OTEL_EXPORTER_OTLP_TRACES_HEADERS=x-aws-log-group=/cw-profiles-verif
 ![CloudWatch Omni のトレース画面と Analyze メニュー](/images/aws-cloudwatch-profiles/09_omni_analyze_menu.png)
 *CloudWatch Omni のトレース画面と Analyze メニュー*
 
-すると、このトレースに紐付いたサンプルだけのフレームグラフが開きます。条件には、先ほどと同じ `__trace_id__` が入っていました。
+ただし、最初の構成ではフレームグラフが開かず、Omni のエージェントがサービス全体のプロファイルを分析する動作になりました。公式ドキュメントでは、プロファイルがトレースに紐付いていない場合の動作です。
+
+原因はプロファイルタイプにあると考えています。最初の構成では、ADOT から送っていたのは `wall` とメモリ割り当てで、トレース ID はこの 2 つに付いていました。一方、`process_cpu` は eBPF profiler のデータだけで、トレース ID がありませんでした。
+
+そこで `OTEL_AWS_PROFILER_MODE=cpu` を設定し、ADOT からも `process_cpu` を送るようにしたところ、今度は開けました。この結果から、Omni は `process_cpu` の紐付けを見ていると推測しています。なお、`cpu` にすると `wall` は取れなくなります。
+
+この設定で開いたのが次の画面です。このトレースに紐付いたサンプルだけのフレームグラフで、条件には先ほどと同じ `__trace_id__` が入っていました。
 
 ![CloudWatch Omni でトレースから開いたプロファイル](/images/aws-cloudwatch-profiles/10_omni_trace_profile.png)
 *CloudWatch Omni でトレースから開いたプロファイル*
 
 このリクエストは Java アプリを再起動した直後のもので、クラスの読み込みが多く出ています。
 
-ただし、最初の構成ではこの画面が開かず、Omni のエージェントがサービス全体のプロファイルを分析する動作になりました。公式ドキュメントでは、プロファイルがトレースに紐付いていない場合の動作です。
-
-原因はプロファイルタイプにあると考えています。ADOT 側の `wall` とメモリ割り当てには紐付いていましたが、`process_cpu` は eBPF profiler のデータだけで、トレース ID がありませんでした。`OTEL_AWS_PROFILER_MODE=cpu` を設定し、ADOT からも `process_cpu` を送ると開けました。この結果から、Omni は `process_cpu` の紐付けを見ていると推測しています。`cpu` にすると `wall` は取れなくなります。
-
 #### Omni は必須か
 
-トレースとプロファイルの紐付けに、Omni は必須ではありませんでした。確認には、Omni のスペースがなく Transaction Search も無効な us-west-2 に作った同じ環境を使いました。CloudWatch コンソールと API の両方で、1 つのトレースに絞り込めています。
+トレースとプロファイルの紐付けに、Omni は必須ではありませんでした。Omni のスペースがなく Transaction Search も無効な環境で確認してみました。CloudWatch コンソールと API の両方で、1 つのトレースに絞り込めています。
 
 | やりたいこと | CloudWatch コンソール | クエリ API | CloudWatch Omni |
 | --- | --- | --- | --- |
@@ -277,6 +279,8 @@ Omni を設定すると、ドメインとスペース、IAM ロール、AWS Conf
 ## 運用目線で思うこと
 
 **常時有効にするか**：継続プロファイリングは、障害が起きてから仕込むのではなく、普段から取っておけることに価値があります。一方でオーバーヘッドと料金は気になるところです。GA 後の料金体系は変わる可能性があるので注意が必要です。なお、プレビュー中は CloudWatch Profiles 自体に追加料金はかからず、公式ではオーバーヘッドは CPU 約 2% とされています。
+
+**公式に手順がある環境**：2026 年 12 月時点で、ユーザーガイドに手順が公開されているのは [Amazon EC2](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Profiles-getting-started-ec2.html) と [Amazon EKS（Kubernetes）](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Profiles-getting-started-kubernetes.html) の 2 つです。どちらも ADOT Java エージェントのプロファイラを使い、CloudWatch エージェント経由で送る構成です。ECS など、ほかの環境の手順はまだありません。
 
 **Application Signals との組み合わせ**：EKS ではすでに Application Signals が注入している ADOT Java エージェントに設定を足す形で有効にできます。Application Signals を使っている環境なら導入のハードルはかなり低そうです。
 
