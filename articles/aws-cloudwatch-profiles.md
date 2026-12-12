@@ -245,23 +245,29 @@ Environment=OTEL_EXPORTER_OTLP_TRACES_HEADERS=x-aws-log-group=/cw-profiles-verif
 
 #### CloudWatch Omni でトレースから開く
 
-トレースの画面からそのままプロファイルへ移るには、CloudWatch Omni を使います。トレースを開き、**Analyze** → **Analyze profiles** と進みます。
+トレースの画面からそのままプロファイルへ移るには、CloudWatch Omni を使います。前の節のトレースの設定に加えて、ADOT のプロファイラを `cpu` モードにします。検証環境では `./trace.sh on cpu` で切り替わります。
+
+```
+Environment=OTEL_AWS_PROFILER_MODE=cpu
+```
+
+`cpu` にすると、CPU のプロファイルは wall-clock ではなく `process_cpu` として送られます。`wall` は取れなくなるので、wall-clock を見たいときは既定のモードに戻します。
+
+Omni でトレースを開き、**Analyze** → **Analyze profiles** と進みます。
 
 ![CloudWatch Omni のトレース画面と Analyze メニュー](/images/aws-cloudwatch-profiles/09_omni_analyze_menu.png)
 *CloudWatch Omni のトレース画面と Analyze メニュー*
 
-ただし、最初の構成ではフレームグラフが開かず、Omni のエージェントがサービス全体のプロファイルを分析する動作になりました。公式ドキュメントによると、これはプロファイルがトレースに紐付いていない場合の動作です。
-
-原因はプロファイルタイプにあると考えています。最初の構成では、ADOT から送っていたのは `wall` とメモリ割り当てで、トレース ID はこの 2 つに付いていました。一方、`process_cpu` は eBPF profiler のデータだけで、トレース ID がありませんでした。
-
-そこで `OTEL_AWS_PROFILER_MODE=cpu` を設定し、ADOT からも `process_cpu` を送るようにしたところ、今度は開けました。この結果から、Omni は `process_cpu` の紐付けを見ていると推測しています。なお、`cpu` にすると `wall` は取れなくなります。
-
-この設定で開いたのが次の画面です。このトレースに紐付いたサンプルだけのフレームグラフで、条件には先ほどと同じ `__trace_id__` が入っていました。
+すると、このトレースに紐付いたサンプルだけのフレームグラフが開きます。条件には先ほどと同じ `__trace_id__` が入っていました。
 
 ![CloudWatch Omni でトレースから開いたプロファイル](/images/aws-cloudwatch-profiles/10_omni_trace_profile.png)
 *CloudWatch Omni でトレースから開いたプロファイル*
 
 このリクエストは Java アプリを再起動した直後のもので、クラスの読み込みが多く出ています。
+
+最初は既定の `wall` のまま試して失敗しました。フレームグラフは開かず、Omni のエージェントがサービス全体のプロファイルを分析する動作になりました。公式ドキュメントによると、これはプロファイルがトレースに紐付いていない場合の動作です。
+
+`wall` のときに ADOT が送るのは `wall` とメモリ割り当てで、トレース ID はこの 2 つに付きます。一方、`process_cpu` は eBPF profiler のデータだけになり、トレース ID がありません。ADOT を `cpu` にして `process_cpu` にもトレース ID が付くようにすると開けたので、Omni は `process_cpu` の紐付けを見ていると推測しています。
 
 #### Omni は必須か
 
