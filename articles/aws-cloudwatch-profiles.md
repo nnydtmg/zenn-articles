@@ -154,7 +154,7 @@ service:
 
 ### 手順
 
-検証環境は CloudFormation とシェルスクリプトにまとめて【GitHub のリンクを追加】に置きました。AWS CloudShell ならそのまま動きます。
+検証環境は CloudFormation とシェルスクリプトにまとめて [nnydtmg/cloudwatch-profiles-verify](https://github.com/nnydtmg/cloudwatch-profiles-verify) に置きました。AWS CloudShell ならそのまま動きます。
 
 1. `./deploy.sh` で作成（us-east-1、t4g.medium。セットアップ完了まで 10〜15 分）
 2. `./status.sh` で各アプリとプロファイラが動いているか確認
