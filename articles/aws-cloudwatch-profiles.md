@@ -172,22 +172,30 @@ CloudWatch エージェントは OTLP を受けるだけの設定です。
 ![プロファイリングされたサービスの一覧](/images/aws-cloudwatch-profiles/01_services.png)
 *プロファイリングされたサービスの一覧*
 
-**Java（ADOT、wall-clock）**：何もしていないスレッドの待ち時間が大半を占め、そのままではアプリの処理が埋もれました（後述）。
+#### Java（ADOT、wall-clock）
+
+何もしていないスレッドの待ち時間が大半を占め、そのままではアプリの処理が埋もれました（後述）。
 
 ![Java の wall-clock フレームグラフ（ADOT）](/images/aws-cloudwatch-profiles/03_java_wallclock.png)
 *Java の wall-clock フレームグラフ（ADOT）*
 
-**Python（eBPF、on-CPU）**：フレームグラフで `generate_orders` → `<listcomp>` → `randrange` が太く出て、関数名まで普通に読めました。
+#### Python（eBPF、on-CPU）
+
+フレームグラフで `generate_orders` → `<listcomp>` → `randrange` が太く出て、関数名まで普通に読めました。
 
 ![Python のフレームグラフ（eBPF、on-CPU）](/images/aws-cloudwatch-profiles/02_python_flamegraph.png)
 *Python のフレームグラフ（eBPF、on-CPU）*
 
-**Node.js（eBPF、on-CPU）**：`buildReport` や `generateOrders` のような JS の関数名は読めましたが、一部 `libnode.so.127+0x274aa73` のようにアドレスのまま表示されるものがありました。
+#### Node.js（eBPF、on-CPU）
+
+`buildReport` や `generateOrders` のような JS の関数名は読めましたが、一部 `libnode.so.127+0x274aa73` のようにアドレスのまま表示されるものがありました。
 
 ![Node.js のフレームグラフ（eBPF、on-CPU）](/images/aws-cloudwatch-profiles/04_node_flamegraph.png)
 *Node.js のフレームグラフ（eBPF、on-CPU）*
 
-**差分ビューで「遅くなった関数」を探す**：3 つのアプリを遅い実装に切り替えて 15 分ためてから、Python のサービスで比較をオンにし、直近 5 分と 1 時間前を比べました。CPU コアのグラフは約 0.01 から約 0.09 に上がっています。
+#### 差分ビューで遅くなった関数を探す
+
+3 つのアプリを遅い実装に切り替えて 15 分ためてから、Python のサービスで比較をオンにし、直近 5 分と 1 時間前を比べました。CPU コアのグラフは約 0.01 から約 0.09 に上がっています。
 
 ![比較をオンにした Python のプロファイル（直近 5 分と 1 時間前）](/images/aws-cloudwatch-profiles/05_compare_python.png)
 *比較をオンにした Python のプロファイル（直近 5 分と 1 時間前）*
