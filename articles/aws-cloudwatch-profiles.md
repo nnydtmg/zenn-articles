@@ -278,6 +278,8 @@ Omni を設定すると、ドメインとスペース、IAM ロール、AWS Conf
 
 **常時有効にするか**：継続プロファイリングは、障害が起きてから仕込むのではなく、普段から取っておけることに価値があります。一方でオーバーヘッドと料金は気になるところです。GA 後の料金体系は変わる可能性があるので注意が必要です。なお、プレビュー中は CloudWatch Profiles 自体に追加料金はかからず、公式ではオーバーヘッドは CPU 約 2% とされています。
 
+**公式に手順がある環境**：2026 年 12 月時点で、ユーザーガイドに手順が公開されているのは [Amazon EC2](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Profiles-getting-started-ec2.html) と [Amazon EKS（Kubernetes）](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Profiles-getting-started-kubernetes.html) の 2 つです。どちらも ADOT Java エージェントのプロファイラを使い、CloudWatch エージェント経由で送る構成です。ECS など、ほかの環境の手順はまだありません。
+
 **Application Signals との組み合わせ**：EKS ではすでに Application Signals が注入している ADOT Java エージェントに設定を足す形で有効にできます。Application Signals を使っている環境なら導入のハードルはかなり低そうです。
 
 **これからに期待すること**：今後 Lambda や複数ランタイムの統合など、もう少し検証やアップデートを待ちたいと思います。
