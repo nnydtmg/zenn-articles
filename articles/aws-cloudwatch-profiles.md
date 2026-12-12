@@ -14,7 +14,7 @@ published: false
 
 エージェント関連の発表が目立った今年の re:Invent ですが、CloudWatch 好きとして見逃せなかったのが **CloudWatch Profiles**（パブリックプレビュー）です。
 
-今年の夏に「[2026年版・AWSでOpenTelemetryを始めるなら—CloudWatch OTLPサポートを起点に考えてみる](https://zenn.dev/nnydtmg/articles/aws-otel-2026)」という記事を書きました。そこではトレース・ログ・メトリクスを「どの経路で CloudWatch に送るか」を整理しましたが、プロファイルには触れていません。今回はその続きとして、OTel でトレース・メトリクス・ログに続くシグナルとして仕様化が進んでいるプロファイルを CloudWatch で見てみます。
+今年の夏に「[2026年版・AWSでOpenTelemetryを始めるなら—CloudWatch OTLPサポートを起点に考えてみる](https://zenn.dev/nnydtmg/articles/aws-otel-2026)」という記事を書きました。そこではトレース・ログ・メトリクスを「どの経路で CloudWatch に送るか」を整理しました。今回はその続編として、OTel でトレース・メトリクス・ログに続くシグナルとして仕様化が進んでいるプロファイルを CloudWatch で見てみます。
 
 この記事で分かることは次の 3 つです。
 
@@ -26,7 +26,7 @@ published: false
 
 CloudWatch Profiles はアプリケーションを動かしたまま継続的にプロファイルを取り、「どの関数が CPU やメモリを使っているか」を CloudWatch のコンソールで見られる機能です。2026年11月29日に[パブリックプレビューとして公開](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-cloudwatch-profiles-preview/)されました。
 
-ここでいうプロファイルは OpenTelemetry（OTel）で仕様化が進んでいるシグナルの 1 つです。OTel のドキュメントによると、ログ・メトリクス・トレースはそれぞれ「何が起きたか」「システム全体で何が起きているか」「リクエストがどう流れたか」に答えます。これに対してプロファイルは「どのコードがリソースを消費しているか」に答えるシグナルです。仕様のステータスは 2026年12月時点でまだ Alpha です。CloudWatch で扱ううれしさは後述の「なぜ運用者にうれしいのか」で説明します。
+ここでいうプロファイルは OpenTelemetry（OTel）で仕様化が進んでいるシグナルの 1 つです。OTel のドキュメントによると、ログ・メトリクス・トレースはそれぞれ「何が起きたか」「システム全体で何が起きているか」「リクエストがどう流れたか」に相当します。これに対してプロファイルは「どのコードがリソースを消費しているか」に相当するシグナルです。[仕様のステータス](https://opentelemetry.io/docs/specs/otel/profiles/)は 2026年12月時点でまだ Alpha です。CloudWatch で扱ううれしさは後述の「なぜ運用者にうれしいのか」で説明します。
 
 扱えるプロファイルは次のとおりです。
 
@@ -66,12 +66,12 @@ ADOT Java エージェントでプロファイルとトレースの両方を有�
 
 ### 構成
 
-EC2 1 台（Amazon Linux 2023）に、同じ「遅い処理」を持つ小さな Web アプリを Java・Python・Node.js の 3 つで動かし、プロファイラの違いを比べました。
+EC2 1 台（Amazon Linux 2023）で、注文データからレポートを作る小さな Web アプリを Java・Python・Node.js の 3 つで動かし、プロファイラの違いを比べました。どのアプリにも、同じレポートを作る速い実装と遅い実装を用意しています。
 
 - Java：ADOT Java エージェント 2.32.0（wall-clock とメモリ割り当て）
 - Python / Node.js：OpenTelemetry eBPF profiler 0.167.0（on-CPU）。ADOT の profiler は Java 専用なので、Java 以外はこれを使います
 - 送信はどちらも同じホストの CloudWatch エージェント経由（OTLP/HTTP を 127.0.0.1:4318 で受信し、インスタンスロールで署名）
-- 負荷スクリプトが常に 3 つのアプリを叩き、コマンド 1 つで「遅い実装」に切り替えて、処理が遅くなる時間帯を作れるようにしました
+- 負荷スクリプトが常に 3 つのアプリを叩き、コマンド 1 つで速い実装から遅い実装に切り替えて、処理が遅くなる時間帯を作れるようにしました
 
 ![検証環境の構成図](/images/aws-cloudwatch-profiles/00_architecture.png)
 *検証環境の構成*
@@ -172,22 +172,30 @@ CloudWatch エージェントは OTLP を受けるだけの設定です。
 ![プロファイリングされたサービスの一覧](/images/aws-cloudwatch-profiles/01_services.png)
 *プロファイリングされたサービスの一覧*
 
-**Python（eBPF、on-CPU）**：フレームグラフで `generate_orders` → `<listcomp>` → `randrange` が太く出て、関数名まで普通に読めました。
+#### Java（ADOT、wall-clock）
 
-![Python のフレームグラフ（eBPF、on-CPU）](/images/aws-cloudwatch-profiles/02_python_flamegraph.png)
-*Python のフレームグラフ（eBPF、on-CPU）*
-
-**Java（ADOT、wall-clock）**：何もしていないスレッドの待ち時間が大半を占め、そのままではアプリの処理が埋もれました（後述）。
+何もしていないスレッドの待ち時間が大半を占め、そのままではアプリの処理が埋もれました（後述）。
 
 ![Java の wall-clock フレームグラフ（ADOT）](/images/aws-cloudwatch-profiles/03_java_wallclock.png)
 *Java の wall-clock フレームグラフ（ADOT）*
 
-**Node.js（eBPF、on-CPU）**：大半は `libnode` のアドレス表示で、JS の関数名（`buildReport`、`generateOrders` など）は一部だけでした。
+#### Python（eBPF、on-CPU）
+
+フレームグラフで `generate_orders` → `<listcomp>` → `randrange` が太く出て、関数名まで普通に読めました。
+
+![Python のフレームグラフ（eBPF、on-CPU）](/images/aws-cloudwatch-profiles/02_python_flamegraph.png)
+*Python のフレームグラフ（eBPF、on-CPU）*
+
+#### Node.js（eBPF、on-CPU）
+
+`buildReport` や `generateOrders` のような JS の関数名は読めましたが、一部 `libnode.so.127+0x274aa73` のようにアドレスのまま表示されるものがありました。
 
 ![Node.js のフレームグラフ（eBPF、on-CPU）](/images/aws-cloudwatch-profiles/04_node_flamegraph.png)
 *Node.js のフレームグラフ（eBPF、on-CPU）*
 
-**差分ビューで「遅くなった関数」を探す**：3 つのアプリを遅い実装に切り替えて 15 分ためてから、Python のサービスで比較をオンにし、直近 5 分と 1 時間前を比べました。CPU コアのグラフは約 0.01 から約 0.09 に上がっています。
+#### 差分ビューで遅くなった関数を探す
+
+3 つのアプリを遅い実装に切り替えて 15 分ためてから、Python のサービスで比較をオンにし、直近 5 分と 1 時間前を比べました。CPU コアのグラフは約 0.01 から約 0.09 に上がっています。
 
 ![比較をオンにした Python のプロファイル（直近 5 分と 1 時間前）](/images/aws-cloudwatch-profiles/05_compare_python.png)
 *比較をオンにした Python のプロファイル（直近 5 分と 1 時間前）*
@@ -199,7 +207,9 @@ CloudWatch エージェントは OTLP を受けるだけの設定です。
 
 ### トレースからプロファイルにたどる
 
-最後に、遅いリクエストのトレースから、そのリクエストで動いていた関数まで追えるかを確かめました。対象は Java だけです。サンプルにトレース ID とスパン ID を付けるのは ADOT Java エージェントで、eBPF profiler は付けません（[Go from a trace to a profile](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-profiles-traces.html)）。
+最後に、遅いリクエストのトレースから、そのリクエストで動いていた関数まで追えるかを確かめました。対象は Java だけです。今回の構成でサンプルにトレース ID とスパン ID を付けられるのは、ADOT Java エージェントだけです（[Go from a trace to a profile](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-profiles-traces.html)）。eBPF profiler はアプリの外からスタックを読むので、単体ではどのリクエストの処理中なのかが分かりません。
+
+先に通常の CloudWatch コンソールでの見え方、続いて CloudWatch Omni での見え方を書きます。
 
 #### トレースを送る設定
 
@@ -235,37 +245,51 @@ Environment=OTEL_EXPORTER_OTLP_TRACES_HEADERS=x-aws-log-group=/cw-profiles-verif
 
 プロファイルのクエリ API でも、同じラベルで絞り込めました。紐付いたトレース ID の一覧は [SelectHeatmap](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Profiles-query-heatmap.html) で取得できます。検証環境の `./spans.sh` はこの API を使っています。
 
-#### CloudWatch Omni でトレースから開く
+ここまでの絞り込みに CloudWatch Omni は必要ありません。Omni のスペースがなく Transaction Search も無効な環境で確認してみました。CloudWatch コンソールと API の両方で、1 つのトレースに絞り込めています。
 
-トレースの画面からそのままプロファイルへ移るには、CloudWatch Omni を使います。トレースを開き、**Analyze** → **Analyze profiles** と進みます。
+一方、トレースの画面から直接プロファイルへ移るリンクは、CloudWatch コンソールでは見つかりませんでした。[Amazon CloudWatch のよくある質問](https://aws.amazon.com/cloudwatch/faqs/)には、X-Ray の遅いトレーススパンからフレームグラフへ移動できると書かれています。今回はトレース詳細、スパン詳細、アクションメニューを確認しましたが、プロファイルへのリンクはありませんでした。ユーザーガイドで手順が説明されているのは Omni だけです。
+
+#### CloudWatch Omni で見る
+
+CloudWatch Omni で見ると、入り口と見えるものが変わります。CloudWatch コンソールではプロファイル画面にトレース ID を手入力しましたが、Omni ではトレースの画面からそのままプロファイルへ移れます。トレースの画面にはリクエストの所要時間とスパンのタイムラインが並び、**Analyze** メニューにはプロファイルのほかにログとメトリクスの分析もあります。
+
+プロファイルを見るには、トレースを開いて **Analyze** → **Analyze profiles** と進みます。
 
 ![CloudWatch Omni のトレース画面と Analyze メニュー](/images/aws-cloudwatch-profiles/09_omni_analyze_menu.png)
 *CloudWatch Omni のトレース画面と Analyze メニュー*
 
-ただし、最初の構成ではフレームグラフが開かず、Omni のエージェントがサービス全体のプロファイルを分析する動作になりました。公式ドキュメントによると、これはプロファイルがトレースに紐付いていない場合の動作です。
+ただし、ここまでの `wall` の構成ではフレームグラフが開かず、Omni のエージェントがサービス全体のプロファイルを分析する動作になりました。公式ドキュメントによると、これはプロファイルがトレースに紐付いていない場合の動作です。
 
-原因はプロファイルタイプにあると考えています。最初の構成では、ADOT から送っていたのは `wall` とメモリ割り当てで、トレース ID はこの 2 つに付いていました。一方、`process_cpu` は eBPF profiler のデータだけで、トレース ID がありませんでした。
+原因はプロファイルタイプにあると考えています。この構成で ADOT が送るのは `wall` とメモリ割り当てで、トレース ID はこの 2 つに付きます。一方、`process_cpu` は eBPF profiler のデータだけなので、トレース ID がありません。Omni が見ているのは `process_cpu` の紐付けだけで、`wall` とメモリ割り当ての紐付けでは開けないようです。
 
-そこで `OTEL_AWS_PROFILER_MODE=cpu` を設定し、ADOT からも `process_cpu` を送るようにしたところ、今度は開けました。この結果から、Omni は `process_cpu` の紐付けを見ていると推測しています。なお、`cpu` にすると `wall` は取れなくなります。
+そこで、ADOT からも `process_cpu` を送るように、プロファイラを `cpu` モードに切り替えます。
 
-この設定で開いたのが次の画面です。このトレースに紐付いたサンプルだけのフレームグラフで、条件には先ほどと同じ `__trace_id__` が入っていました。
+1. Java アプリの systemd のユニットに、次の環境変数を足して再起動します。検証環境では `./trace.sh on cpu` で、トレースの送信と合わせて切り替わります
+
+   ```
+   Environment=OTEL_AWS_PROFILER_MODE=cpu
+   ```
+
+2. 切り替えたあとのリクエストのトレースを Omni で開き、もう一度 **Analyze** → **Analyze profiles** と進みます
+
+今度は、このトレースのフレームグラフが開きました。条件には CloudWatch コンソールで手入力したのと同じ `__trace_id__` が自動で入り、このトレースに紐付いたサンプルだけを表示しているという案内も出ます。
 
 ![CloudWatch Omni でトレースから開いたプロファイル](/images/aws-cloudwatch-profiles/10_omni_trace_profile.png)
 *CloudWatch Omni でトレースから開いたプロファイル*
 
 このリクエストは Java アプリを再起動した直後のもので、クラスの読み込みが多く出ています。
 
-#### Omni は必須か
+なお、`cpu` の間は `wall` を取れません。wall-clock を見たいときは `OTEL_AWS_PROFILER_MODE` を外して、既定の `wall` に戻します。検証環境では `./trace.sh on` で戻ります。
 
-トレースとプロファイルの紐付けに、Omni は必須ではありませんでした。Omni のスペースがなく Transaction Search も無効な環境で確認してみました。CloudWatch コンソールと API の両方で、1 つのトレースに絞り込めています。
+#### CloudWatch コンソールと Omni の違い
+
+1 つのトレースに絞って見るだけなら、CloudWatch コンソールで足ります。トレースの画面から直接プロファイルへ移りたいときに Omni を使います。
 
 | やりたいこと | CloudWatch コンソール | クエリ API | CloudWatch Omni |
 | --- | --- | --- | --- |
 | リクエストの種類で絞る（`operation`） | できる | できる | 未確認 |
 | 1 つのトレースに絞る | できる（`__trace_id__` を手入力） | できる | できる |
 | トレースの画面からプロファイルへ移る | 導線が見つからなかった | 対象外 | できる |
-
-[Amazon CloudWatch のよくある質問](https://aws.amazon.com/cloudwatch/faqs/)には、X-Ray の遅いトレーススパンからフレームグラフへ移動できると書かれています。今回は CloudWatch コンソールのトレース詳細、スパン詳細、アクションメニューを確認しましたが、プロファイルへのリンクはありませんでした。ユーザーガイドで手順が説明されているのは Omni だけです。
 
 Omni を設定すると、ドメインとスペース、IAM ロール、AWS Config のサービスリンクレコーダーが作られ、Transaction Search などのアカウント設定も変わります。これらは検証環境のスタックを消しても残るので、検証用のアカウントで試すのがよいと思います。
 
@@ -280,19 +304,27 @@ Omni を設定すると、ドメインとスペース、IAM ロール、AWS Conf
 
 ## 運用目線で思うこと
 
-**常時有効にするか**：継続プロファイリングは障害が起きてから有効にするのではなく普段から取っておけることに価値があります。一方でオーバーヘッドと料金は気になるところです。GA 後の料金体系は変わる可能性があるので注意が必要です。なお、プレビュー中は CloudWatch Profiles 自体に追加料金はかからず、公式ではオーバーヘッドは CPU 約 2% とされています。
+### 常時有効にするか
 
-**公式に手順がある環境**：2026 年 12 月時点で、ユーザーガイドに手順が公開されているのは [Amazon EC2](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Profiles-getting-started-ec2.html) と [Amazon EKS（Kubernetes）](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Profiles-getting-started-kubernetes.html) の 2 つです。どちらも ADOT Java エージェントのプロファイラを使い、CloudWatch エージェント経由で送る構成です。ECS など、ほかの環境の手順はまだありません。
+継続プロファイリングは障害が起きてから有効にするのではなく普段から取っておけることに価値があります。一方でオーバーヘッドと料金は気になるところです。GA 後の料金体系は変わる可能性があるので注意が必要です。なお、プレビュー中は CloudWatch Profiles 自体に追加料金はかからず、公式ではオーバーヘッドは CPU 約 2% とされています。
 
-**Application Signals との組み合わせ**：EKS では、すでに Application Signals が注入している ADOT Java エージェントに設定を足す形で有効にできます。Application Signals を使っている環境なら導入のハードルはかなり低そうです。
+### 公式に手順がある環境
 
-**これからに期待すること**：Lambda への対応や複数ランタイムの統合など、今後のアップデートを待ちたいと思います。
+2026 年 12 月時点で、ユーザーガイドに手順が公開されているのは [Amazon EC2](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Profiles-getting-started-ec2.html) と [Amazon EKS（Kubernetes）](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Profiles-getting-started-kubernetes.html) の 2 つです。どちらも ADOT Java エージェントのプロファイラを使い、CloudWatch エージェント経由で送る構成です。ECS など、ほかの環境の手順はまだありません。
+
+### Application Signals との組み合わせ
+
+EKS では、すでに Application Signals が注入している ADOT Java エージェントに設定を足す形で有効にできます。Application Signals を使っている環境なら導入のハードルはかなり低そうです。
+
+### これからに期待すること
+
+Lambda への対応や複数ランタイムの統合など、今後のアップデートを待ちたいと思います。
 
 ## まとめ
 
 - CloudWatch Profiles で、OTel のプロファイルを CloudWatch に集めて「どの関数が重いか」まで見られるようになった
 - 差分ビューで、遅くなった時間帯に増えた関数をコードを読まずに特定できた
-- Java は ADOT で関数名まで、Python は eBPF でも関数名まで読めた一方、Node.js は一部にとどまった
+- Java は ADOT で関数名まで、Python は eBPF でも関数名まで読めた一方、Node.js は一部アドレスのまま表示されるものがあった
 - Java は Omni を使わなくても CloudWatch コンソールで 1 つのトレースのプロファイルに絞り込めた。トレースの画面から直接開くには Omni を使う
 - まだプレビューで、形式や料金は今後の発表を確認したい
 
