@@ -253,7 +253,7 @@ Environment=OTEL_EXPORTER_OTLP_TRACES_HEADERS=x-aws-log-group=/cw-profiles-verif
 
 #### Omni は必須か
 
-トレースとプロファイルの紐付けに、Omni は必須ではありませんでした。確認には、Omni のスペースがなく Transaction Search も無効な us-west-2 に作った同じ環境を使いました。CloudWatch コンソールと API の両方で、1 つのトレースに絞り込めています。
+トレースとプロファイルの紐付けに、Omni は必須ではありませんでした。Omni のスペースがなく Transaction Search も無効な環境で確認してみました。CloudWatch コンソールと API の両方で、1 つのトレースに絞り込めています。
 
 | やりたいこと | CloudWatch コンソール | クエリ API | CloudWatch Omni |
 | --- | --- | --- | --- |
