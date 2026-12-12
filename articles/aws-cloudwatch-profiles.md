@@ -38,9 +38,9 @@ CloudWatch Profiles はアプリケーションを動かしたまま継続的に
 
 ## なぜ運用者にうれしいのか
 
-CloudWatch Profiles は OpenTelemetry で仕様化が進んでいるプロファイルのデータを OTLP で受け取れるのが大きな特徴です。
+CloudWatch Profiles は、OpenTelemetry で仕様化が進んでいるプロファイルのデータを OTLP で受け取ります。AWS が提供する ADOT Java エージェントだけでなく、OpenTelemetry の eBPF profiler で取ったデータも同じコンソールで見られます。
 
-運用の現場では、トレースで「このスパンが遅い」までは分かっても、「スパンの中のどの処理が遅いのか」は結局アプリの担当者がローカルで再現してプロファイラを当てるという流れになりがちでした。
+私の現場では、トレースで「このスパンが遅い」までは分かっても、「スパンの中のどの処理が遅いのか」は結局アプリの担当者がローカルで再現してプロファイラを当てるという流れになりがちでした。
 
 ADOT Java エージェントでプロファイルとトレースの両方を有効にしていれば、サンプリングされたトレースから、対応するプロファイルのサンプルにたどれます。アラーム → メトリクス → トレース → プロファイルと、同じ CloudWatch の中で原因の関数まで追えるのは、運用側としてかなりうれしいポイントです。
 
@@ -298,15 +298,22 @@ Omni を設定すると、ドメインとスペース、IAM ロール、AWS Conf
 - Wall-clock プロファイルはそのままだと、何もしていないスレッドの待ち時間が大半を占めてアプリの処理が埋もれ、読みにくくなります。`thread.state`（例：RUNNABLE）で絞り込むと読めるようになります
 - OTLP のプロファイル形式はまだ開発版で、受け付けるのは development version 1 のみです。仕様の変更に追従が必要になる可能性があります
 - async-profiler は署名ができないため単体では送れず、CloudWatch エージェントか Collector を経由させます（libcurl も必要）
-- ADOT の profiler は Java 専用なので、Java 以外は eBPF profiler を自分で動かします。eBPF profiler は署名しないので CloudWatch エージェント経由で送り、`service.name` が付かないプロセスは `unknown_service` に入ります。既定は on-CPU 時間だけなので、待ちやメモリを見たい場合は Java 側のプロファイラを使います。Collector の resource processor でプロセスの環境変数から service.name を付けるように設定すると、Python・Node.js とも狙ったサービス名で表示されました
-- トレースからたどれるのは ADOT Java エージェントのプロファイルだけです。eBPF profiler のサンプルにはトレース ID が付かないので、Python と Node.js は 1 つのトレースに絞れません
+- 今回の構成では、Python と Node.js で見られるのは CPU を使っている時間だけです。eBPF profiler は on-CPU のみなので、I/O 待ちやメモリ割り当ては分かりません。トレース ID も付かないため、1 つのトレースにも絞れません
 - Java は 2 つのプロファイラのデータが同じサービスに入りました。eBPF profiler はホスト上の全プロセスを見るので Java も対象になります。eBPF 側には別のサービス名を付けたつもりでしたが、実際は ADOT 側と同じ profiles-demo-java に入り、cpu のプロファイルタイプが増えました。eBPF 側の cpu はほぼ libjvm のフレームなので、Java の関数名は ADOT 側で見るのがよさそうです
 
 ## 運用目線で思うこと
 
 ### 常時有効にするか
 
-継続プロファイリングは障害が起きてから有効にするのではなく普段から取っておけることに価値があります。一方でオーバーヘッドと料金は気になるところです。GA 後の料金体系は変わる可能性があるので注意が必要です。なお、プレビュー中は CloudWatch Profiles 自体に追加料金はかからず、公式ではオーバーヘッドは CPU 約 2% とされています。
+私は常時有効にしておくのが良いと思います。問題が起きてから有効にすると、正常だったときのデータがないので、前後で何が変わったのかを比べられません。データがたまるのを待つことになり、すぐに確認できないのも困ります。有効にするために再デプロイが必要になることもあります。たとえば EKS のアドオンで有効にした場合、対象になるのは新しい Pod だけなので、[ワークロードの再起動が必要](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Profiles-getting-started-kubernetes.html)です。
+
+オーバーヘッドは、公式では CPU 約 2% とされています。料金は、プレビュー中は CloudWatch Profiles 自体に追加料金がかかりません。GA 後の料金はまだ分かりませんが、送るデータの量で決まるなら、次の設定でコストを調整できると見込んでいます。
+
+- サンプリングの頻度：ADOT Java エージェントは `OTEL_AWS_PROFILER_WALL_INTERVAL_MS` と `OTEL_AWS_PROFILER_CPU_INTERVAL_MS`（どちらも既定 10 ミリ秒）、eBPF profiler は `samples_per_second`（既定 20）
+- 取得する種類：メモリ割り当ての有無（`OTEL_AWS_PROFILER_MEMORY_ENABLED`）と、`wall` か `cpu` か（`OTEL_AWS_PROFILER_MODE`）
+- 1 つのプロファイルにまとめる時間：`OTEL_AWS_PROFILER_WINDOW_SECONDS`（既定 60 秒）。[長くまとめるほど送るデータは減ります](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Profiles-overview.html#CloudWatch-Profiles-overview-aggregation)が、1 つのプロファイルに入るサンプルは 16,000 個までです
+
+サンプリングの頻度の設定は公式ドキュメントに見当たらず、ADOT Java エージェント 2.32.0 と eBPF profiler のソースコードで確認しました。どの設定も、データ量がどれだけ変わるかは今回は測っていません。
 
 ### 公式に手順がある環境
 
@@ -314,11 +321,11 @@ Omni を設定すると、ドメインとスペース、IAM ロール、AWS Conf
 
 ### Application Signals との組み合わせ
 
-EKS では、すでに Application Signals が注入している ADOT Java エージェントに設定を足す形で有効にできます。Application Signals を使っている環境なら導入のハードルはかなり低そうです。
+EKS では、すでに Application Signals が注入している ADOT Java エージェントに設定を足す形で有効にできます。今回は EC2 だけで試したので EKS では未確認ですが、Application Signals を使っている環境なら導入のハードルはかなり低そうです。
 
 ### これからに期待すること
 
-Lambda への対応や複数ランタイムの統合など、今後のアップデートを待ちたいと思います。
+Lambda や ECS にも対応すれば、より幅広いワークロードに適用できると期待しています。
 
 ## まとめ
 
@@ -327,6 +334,8 @@ Lambda への対応や複数ランタイムの統合など、今後のアップ�
 - Java は ADOT で関数名まで、Python は eBPF でも関数名まで読めた一方、Node.js は一部アドレスのまま表示されるものがあった
 - Java は Omni を使わなくても CloudWatch コンソールで 1 つのトレースのプロファイルに絞り込めた。トレースの画面から直接開くには Omni を使う
 - まだプレビューで、形式や料金は今後の発表を確認したい
+
+プロファイルを使うと、どこに問題があるのかを具体的に確認できます。アプリの担当者だけでなく、AI も含めて広く課題解決に向き合えるようになるのが、とても良い点だと感じました。
 
 ## 参考
 
