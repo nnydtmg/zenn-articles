@@ -38,7 +38,7 @@ CloudWatch Profiles はアプリケーションを動かしたまま継続的に
 
 ## なぜ運用者にうれしいのか
 
-CloudWatch Profiles は OpenTelemetry で仕様化が進んでいるプロファイルのデータを OTLP で受け取れるのが大きな特徴です。
+CloudWatch Profiles は、OpenTelemetry で仕様化が進んでいるプロファイルのデータを OTLP で受け取ります。AWS が提供する ADOT Java エージェントだけでなく、OpenTelemetry の eBPF profiler で取ったデータも同じコンソールで見られます。
 
 運用の現場では、トレースで「このスパンが遅い」までは分かっても、「スパンの中のどの処理が遅いのか」は結局アプリの担当者がローカルで再現してプロファイラを当てるという流れになりがちでした。
 
@@ -298,8 +298,7 @@ Omni を設定すると、ドメインとスペース、IAM ロール、AWS Conf
 - Wall-clock プロファイルはそのままだと、何もしていないスレッドの待ち時間が大半を占めてアプリの処理が埋もれ、読みにくくなります。`thread.state`（例：RUNNABLE）で絞り込むと読めるようになります
 - OTLP のプロファイル形式はまだ開発版で、受け付けるのは development version 1 のみです。仕様の変更に追従が必要になる可能性があります
 - async-profiler は署名ができないため単体では送れず、CloudWatch エージェントか Collector を経由させます（libcurl も必要）
-- ADOT の profiler は Java 専用なので、Java 以外は eBPF profiler を自分で動かします。eBPF profiler は署名しないので CloudWatch エージェント経由で送り、`service.name` が付かないプロセスは `unknown_service` に入ります。既定は on-CPU 時間だけなので、待ちやメモリを見たい場合は Java 側のプロファイラを使います。Collector の resource processor でプロセスの環境変数から service.name を付けるように設定すると、Python・Node.js とも狙ったサービス名で表示されました
-- トレースからたどれるのは ADOT Java エージェントのプロファイルだけです。eBPF profiler のサンプルにはトレース ID が付かないので、Python と Node.js は 1 つのトレースに絞れません
+- 今回の構成では、Python と Node.js で見られるのは CPU を使っている時間だけです。eBPF profiler は on-CPU のみなので、I/O 待ちやメモリ割り当ては分かりません。トレース ID も付かないため、1 つのトレースにも絞れません
 - Java は 2 つのプロファイラのデータが同じサービスに入りました。eBPF profiler はホスト上の全プロセスを見るので Java も対象になります。eBPF 側には別のサービス名を付けたつもりでしたが、実際は ADOT 側と同じ profiles-demo-java に入り、cpu のプロファイルタイプが増えました。eBPF 側の cpu はほぼ libjvm のフレームなので、Java の関数名は ADOT 側で見るのがよさそうです
 
 ## 運用目線で思うこと
@@ -314,7 +313,7 @@ Omni を設定すると、ドメインとスペース、IAM ロール、AWS Conf
 
 ### Application Signals との組み合わせ
 
-EKS では、すでに Application Signals が注入している ADOT Java エージェントに設定を足す形で有効にできます。Application Signals を使っている環境なら導入のハードルはかなり低そうです。
+EKS では、すでに Application Signals が注入している ADOT Java エージェントに設定を足す形で有効にできます。今回は EC2 だけで試したので EKS では未確認ですが、Application Signals を使っている環境なら導入のハードルはかなり低そうです。
 
 ### これからに期待すること
 
