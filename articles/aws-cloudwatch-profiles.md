@@ -313,7 +313,7 @@ Omni を設定すると、ドメインとスペース、IAM ロール、AWS Conf
 - 取得する種類：メモリ割り当ての有無（`OTEL_AWS_PROFILER_MEMORY_ENABLED`）と、`wall` か `cpu` か（`OTEL_AWS_PROFILER_MODE`）
 - 1 つのプロファイルにまとめる時間：`OTEL_AWS_PROFILER_WINDOW_SECONDS`（既定 60 秒）。[長くまとめるほど送るデータは減ります](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Profiles-overview.html#CloudWatch-Profiles-overview-aggregation)が、1 つのプロファイルに入るサンプルは 16,000 個までです
 
-サンプリングの頻度の設定は公式ドキュメントに見当たらず、ADOT Java エージェント 2.32.0 と eBPF profiler のソースコードで確認しました。どの設定も、データ量がどれだけ変わるかは今回は測っていません。
+CloudWatch Profiles 側にレートの設定はないので、送る側で制御する必要があると思います。
 
 ### 公式に手順がある環境
 
