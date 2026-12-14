@@ -307,13 +307,12 @@ Omni を設定すると、ドメインとスペース、IAM ロール、AWS Conf
 
 私は常時有効にしておくのが良いと思います。問題が起きてから有効にすると、正常だったときのデータがないので、前後で何が変わったのかを比べられません。データがたまるのを待つことになり、すぐに確認できないのも困ります。有効にするために再デプロイが必要になることもあります。たとえば EKS のアドオンで有効にした場合、対象になるのは新しい Pod だけなので、[ワークロードの再起動が必要](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Profiles-getting-started-kubernetes.html)です。
 
-オーバーヘッドは、公式では CPU 約 2% とされています。料金は、プレビュー中は CloudWatch Profiles 自体に追加料金がかかりません。GA 後の料金はまだ分かりませんが、送るデータの量で決まるなら、次の設定でコストを調整できると見込んでいます。
+オーバーヘッドは、公式では CPU 約 2% とされています。料金は、プレビュー中は CloudWatch Profiles 自体に追加料金がかかりません。GA 後の料金はまだ分かりませんが、送るデータの量で決まるなら、ADOT Java エージェントでは次の設定でコストを調整できると見込んでいます。
 
-- サンプリングの頻度：ADOT Java エージェントは `OTEL_AWS_PROFILER_WALL_INTERVAL_MS` と `OTEL_AWS_PROFILER_CPU_INTERVAL_MS`（どちらも既定 10 ミリ秒）、eBPF profiler は `samples_per_second`（既定 20）
 - 取得する種類：メモリ割り当ての有無（`OTEL_AWS_PROFILER_MEMORY_ENABLED`）と、`wall` か `cpu` か（`OTEL_AWS_PROFILER_MODE`）
 - 1 つのプロファイルにまとめる時間：`OTEL_AWS_PROFILER_WINDOW_SECONDS`（既定 60 秒）。[長くまとめるほど送るデータは減ります](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Profiles-overview.html#CloudWatch-Profiles-overview-aggregation)が、1 つのプロファイルに入るサンプルは 16,000 個までです
 
-CloudWatch Profiles 側にレートの設定はないので、送る側で制御する必要があると思います。
+CloudWatch Profiles 側でサンプリングのレートを変えることには、2026 年 12 月時点では対応していないようです。今は送る側で制御する必要があると思います。今後更新されるかもしれないので、最新の設定は[公式ドキュメント](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Profiles-publish-generate.html)を確認してください。
 
 ### 公式に手順がある環境
 
