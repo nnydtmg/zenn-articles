@@ -1,16 +1,19 @@
 ---
 title: CloudWatch Profiles で「どの関数が重いか」まで追ってみた
-private: false
 tags:
-  - aws
-  - cloudwatch
+  - AWS
+  - CloudWatch
   - opentelemetry
   - observability
-  - profiling
-updated_at: '2026-12-20T23:09:39.888Z'
-id: null
+  - Profiling
+private: false
+updated_at: '2026-12-21T08:09:45+09:00'
+id: 9939903e38fb4ab9e9e0
 organization_url_name: null
 slide: false
+ignorePublish: false
+posting_campaign_uuid: null
+agreed_posting_campaign_term: false
 ---
 
 ## はじめに
