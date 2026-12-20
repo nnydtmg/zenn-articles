@@ -3,7 +3,7 @@ title: "CloudWatch Profiles で「どの関数が重いか」まで追ってみ�
 emoji: "🔥"
 type: "tech" # tech: 技術記事 / idea: アイデア
 topics: ["aws", "cloudwatch", "opentelemetry", "observability", "profiling"]
-published: false
+published: true
 ---
 
 ## はじめに
