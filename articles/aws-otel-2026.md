@@ -9,7 +9,7 @@ published: false
 :::message
 2026年6月に確認した AWS × OpenTelemetry の構成パターンを、ECS Fargate で試した結果と公式ドキュメントを基にまとめました。メトリクスの OTLP 直接取り込みはプレビュー時点の内容を含むため、採用前にリンク先の最新情報も確認してください。
 
-2026年12月：CloudWatch Logs のサブスクリプションフィルターが OTLP の送信先に対応したため、仕様と検証手順を第10章に追記しました。
+2026年12月：CloudWatch Logs のサブスクリプションフィルターが OTLP の送信先に対応したため、仕様、検証手順、実機での検証結果を第10章に追記しました。
 :::
 
 ## この記事でわかること
@@ -17,7 +17,7 @@ published: false
 - CloudWatch OTLP 直接送信と Collector 経由の違い
 - どの構成を、どんな条件で選ぶべきか
 - 導入前に知っておくべき制約・コスト・落とし穴
-- CloudWatch Logs から OTLP エンドポイントへログとスパンを送る、サブスクリプションフィルターの確かめ方（2026年12月追記）
+- CloudWatch Logs から OTLP エンドポイントへログとスパンを送る、サブスクリプションフィルターの確かめ方と、awslogs ドライバのログと OTLP で取り込んだログの届き方の違い（2026年12月追記）
 
 ## はじめに：選択肢が増えて、むしろ迷うようになった
 
@@ -515,7 +515,7 @@ CloudWatch のトレース詳細で `demo.version` / `demo.pattern` がスパン
 第6章では「将来 AWS 外のバックエンドにも分岐させたいなら経路C」と書きました。ログとトレースについては、CloudWatch に一度取り込んだデータを CloudWatch 側から外へ出す方法も選べるようになります。この章では、アップデートの内容を公式ドキュメントで確認し、読者が手元で同じことを確かめられる検証手順をまとめます。
 
 :::message
-この章の仕様は 2026年12月19日時点の公式ドキュメントで確認した内容です。検証結果の欄は、実機で確かめてから記入します。
+この章の仕様は 2026年12月19日時点の公式ドキュメントで確認した内容です。検証は 2026年12月22日に `ap-northeast-1` で行いました。
 :::
 
 ### アップデートの内容
@@ -561,28 +561,30 @@ CloudWatch のトレース詳細で `demo.version` / `demo.pattern` がスパン
 | CloudWatch への取り込み | 送り先ごとに選べる | 一度 CloudWatch に取り込んでから送る |
 | awslogs などで入れたログ | Collector 側で加工できる | `body` に文字列のまま入る。trace ID は付かない |
 
-上の表の最後の行は、外部のバックエンドでトレースとログを関連付けたい場合に関係します。ドキュメントのとおりなら、awslogs ドライバで取り込んだログは、本文に `trace_id=...` を書いていても OTLP の `traceId` フィールドは空のまま送られます。経路A/B のようにログも OTLP で CloudWatch に入れておけば、トレースコンテキストを保ったまま外へ出せるはずです。この違いは次の検証で確かめます。
+上の表の最後の行は、外部のバックエンドでトレースとログを関連付けたい場合に関係します。ドキュメントのとおりなら、awslogs ドライバで取り込んだログは、本文に `trace_id=...` を書いていても OTLP の `traceId` フィールドは空のまま送られます。経路A/B のようにログも OTLP で CloudWatch に入れておけば、トレースコンテキストを保ったまま外へ出せます。次の検証では、実際にこの違いが出ることを確かめました（「確認すること」の表を参照）。
 
 ### 検証の構成
 
-第8章の検証環境（`ap-northeast-1` の ECS Fargate、ADOT Java エージェント）に、受信側を足して確かめます。外部の SaaS のアカウントがなくても試せるよう、受信側は **Lambda 関数 URL で作った OTLP の受け口** にしました。届いたリクエストを gzip 展開して S3 に保存するだけの関数です。保存した protobuf を手元でデコードすれば、何が届いたかをそのまま見られます。
+第8章の検証環境（`ap-northeast-1` の ECS Fargate、ADOT Java エージェント 2.11.2-aws、経路A）に、受信側を足して確かめます。アプリには VPC 内の別タスクから5秒ごとに `GET /work` を送り、1リクエストで DynamoDB の PutItem と GetItem を呼ぶスパンが出るようにしています。
+
+外部の SaaS のアカウントがなくても試せるよう、受信側は **Lambda 関数 URL で作った OTLP の受け口** にしました。届いたリクエストを gzip 展開して S3 に保存するだけの関数です。保存した protobuf を手元でデコードすれば、何が届いたかをそのまま見られます。
+
+この環境では、ADOT Java エージェントが OTLP で送るログ（ログストリーム `otel-ecs`）と、awslogs ドライバが送る標準出力のログ（ログストリーム `app/app/<タスク ID>`）が、同じロググループ `/otel-demo/app` に入ります。サブスクリプションフィルターはロググループ単位で付けるので、このロググループに1つ付ければ両方のログが送られます。
 
 ```mermaid
 flowchart LR
     APP["ECS Fargate<br/>Java + ADOT Java エージェント"]
 
-    APP -->|"OTLP（経路A）"| LG1["ロググループ<br/>（OTLP で取り込んだログ）"]
-    APP -->|"awslogs ドライバ"| LG2["ロググループ<br/>（標準出力のログ）"]
+    APP -->|"OTLP（経路A）<br/>ストリーム otel-ecs"| LG
+    APP -->|"awslogs ドライバ<br/>ストリーム app/app/..."| LG
     APP -->|"OTLP（経路A）"| SP["aws/spans"]
 
     subgraph CW["Amazon CloudWatch Logs"]
-        LG1
-        LG2
+        LG["ロググループ<br/>/otel-demo/app"]
         SP
     end
 
-    LG1 -->|"サブスクリプションフィルター<br/>/v1/logs"| URL
-    LG2 -->|"サブスクリプションフィルター<br/>/v1/logs"| URL
+    LG -->|"サブスクリプションフィルター<br/>/v1/logs"| URL
     SP -->|"サブスクリプションフィルター<br/>/v1/traces"| URL
 
     URL["Lambda 関数 URL<br/>（API キーを確認）"] --> S3["S3<br/>protobuf を保存"]
@@ -600,18 +602,19 @@ flowchart LR
 
 ### 手順0：変数の準備
 
-以降のコマンドで使う変数です。`APP_OTLP_LOG_GROUP` には、経路Aで `x-aws-log-group` に指定したロググループを入れます。`APP_AWSLOGS_LOG_GROUP` には ECS タスク定義の awslogs ドライバで指定したロググループを入れます。
+以降のコマンドで使う変数です。`APP_LOG_GROUP` には、経路Aで `x-aws-log-group` に指定したロググループを入れます。検証した環境では、awslogs ドライバの出力先も同じ `/otel-demo/app` です。
 
 ```bash
 export AWS_REGION=ap-northeast-1
 export ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 export PREFIX=otlp-subfilter-verify
-export APP_OTLP_LOG_GROUP=MyLogGroup
-export APP_AWSLOGS_LOG_GROUP=/ecs/my-java-svc
+export APP_LOG_GROUP=/otel-demo/app
 
 # --otlp-destination が出てこなければ、AWS CLI を更新する
 aws logs put-subscription-filter help | grep -- --otlp-destination
 ```
+
+`--otlp-destination` は AWS CLI v2 の 2.44.2 で追加されました（[CHANGELOG](https://github.com/aws/aws-cli/blob/v2/CHANGELOG.rst)）。2026年12月22日時点で Homebrew の `awscli` はまだ 2.44.0 で、このオプションがありませんでした。AWS CLI v1 の最新版（1.46.3）にもまだこのオプションがなく、`--destination-arn` を求めるエラーになりました。CLI を更新できない場合は、SDK の `put_subscription_filter` に同じ値を `otlpDestination` として渡せば作れます。この章の検証では、boto3 1.45.6 で作成しました。
 
 ### 手順1：KMS キーとシークレットを作る
 
@@ -799,7 +802,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST "$OTLP_BASE/v1/logs"
 
 ### 手順3：サブスクリプションフィルターを作る
 
-送信先の設定は3つのフィルターで共通です。`endpoint` にベース URL を渡すので、ログは `$OTLP_BASE/v1/logs`、スパンは `$OTLP_BASE/v1/traces` に届きます。
+送信先の設定は2つのフィルターで共通です。`endpoint` にベース URL を渡すので、ログは `$OTLP_BASE/v1/logs`、スパンは `$OTLP_BASE/v1/traces` に届きます。
 
 ```bash
 OTLP_DEST=$(cat <<JSON
@@ -812,17 +815,10 @@ OTLP_DEST=$(cat <<JSON
 JSON
 )
 
-# OTLP で取り込んだログ
+# アプリのログ（OTLP で取り込んだログと awslogs ドライバのログ）
 aws logs put-subscription-filter \
-  --log-group-name "$APP_OTLP_LOG_GROUP" \
-  --filter-name $PREFIX-otlp-logs \
-  --filter-pattern "" \
-  --otlp-destination "$OTLP_DEST"
-
-# awslogs ドライバで取り込んだログ
-aws logs put-subscription-filter \
-  --log-group-name "$APP_AWSLOGS_LOG_GROUP" \
-  --filter-name $PREFIX-awslogs \
+  --log-group-name "$APP_LOG_GROUP" \
+  --filter-name $PREFIX-app-logs \
   --filter-pattern "" \
   --otlp-destination "$OTLP_DEST"
 
@@ -834,10 +830,14 @@ aws logs put-subscription-filter \
   --field-selection-criteria '@data_format = "AWS-OTEL-TRACE-V1"' \
   --otlp-destination "$OTLP_DEST"
 
-aws logs describe-subscription-filters --log-group-name "$APP_OTLP_LOG_GROUP"
+aws logs describe-subscription-filters --log-group-name "$APP_LOG_GROUP"
 ```
 
-`describe-subscription-filters` の結果に `otlpDestination` があり、`destinationArn` がなければ設定は入っています。シークレットの値は返らず、ARN だけが表示されます。
+OTLP で取り込んだログと awslogs ドライバのログを別のロググループに入れている場合は、それぞれのロググループにフィルターを付けます。
+
+`describe-subscription-filters` の結果に `otlpDestination` があり、`destinationArn` がなければ設定は入っています。シークレットの値は返らず、ARN だけが表示されます。検証では、指定しなかった `maxPayloadSizeInBytes` に既定値の `1048576`（1MiB）が入っていました。
+
+作成は1秒前後で終わり、その間に受け口へテスト送信が届きました。届いたのは本文（スパンの場合はスパン名）が `CWL CONTROL MESSAGE: Checking health of destination OTLP endpoint.` のログレコードかスパンで、受け口が 2xx を返すとそのまま S3 に保存されます。外部のバックエンドに送る場合も、このテストのレコードが残ります。
 
 作成が `Could not deliver test message to HTTP endpoint` で失敗したときは、テスト送信が届かなかったか、2xx 以外が返っています。Lambda 関数のログで `unauthorized` が出ていないか、シークレットのリソースポリシーに `logs.amazonaws.com` が入っているかを確認します。
 
@@ -852,7 +852,7 @@ aws logs tail /aws/lambda/$PREFIX-receiver --since 10m
 aws s3 sync s3://$BUCKET ./otlp-dump
 ```
 
-保存したファイルは OTLP の protobuf そのままなので、`opentelemetry-proto` でデコードして JSON にします。
+保存したファイルは OTLP の protobuf そのままなので、`opentelemetry-proto` でデコードして JSON にします。`traceId` と `spanId` は protobuf では bytes 型で、`MessageToDict` のままだと base64 の文字列になります。CloudWatch のコンソールや X-Ray と見比べやすいように、16進数に直して出力します。
 
 ```python:decode_otlp.py
 import json
@@ -863,10 +863,30 @@ from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsSer
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 
 path = sys.argv[1]
-msg = ExportTraceServiceRequest() if "/traces/" in path else ExportLogsServiceRequest()
+is_traces = "/traces/" in path
+msg = ExportTraceServiceRequest() if is_traces else ExportLogsServiceRequest()
 with open(path, "rb") as f:
     msg.ParseFromString(f.read())
-print(json.dumps(MessageToDict(msg), ensure_ascii=False, indent=2))
+out = MessageToDict(msg)
+
+# traceId、spanId、parentSpanId を base64 から16進数に直す
+ids = {"trace_id": "traceId", "span_id": "spanId", "parent_span_id": "parentSpanId"}
+if is_traces:
+    groups = zip(msg.resource_spans, out.get("resourceSpans", []))
+    pairs = [(r, d) for rs, drs in groups
+             for ss, dss in zip(rs.scope_spans, drs.get("scopeSpans", []))
+             for r, d in zip(ss.spans, dss.get("spans", []))]
+else:
+    groups = zip(msg.resource_logs, out.get("resourceLogs", []))
+    pairs = [(r, d) for rl, drl in groups
+             for sl, dsl in zip(rl.scope_logs, drl.get("scopeLogs", []))
+             for r, d in zip(sl.log_records, dsl.get("logRecords", []))]
+for record, d in pairs:
+    for field, key in ids.items():
+        if getattr(record, field, b""):
+            d[key] = getattr(record, field).hex()
+
+print(json.dumps(out, ensure_ascii=False, indent=2))
 ```
 
 ```bash
@@ -875,41 +895,64 @@ pip install opentelemetry-proto
 
 # リソース属性（どのロググループ、ストリームから来たか）
 python decode_otlp.py ./otlp-dump/logs/<ファイル名>.pb \
-  | jq '.resourceLogs[].resource.attributes'
+  | jq -c '.resourceLogs[].resource.attributes[] | {(.key): (.value.stringValue // [.value.arrayValue.values[].stringValue])}'
 
 # 1件目のログレコードの body、severity、trace ID
 python decode_otlp.py ./otlp-dump/logs/<ファイル名>.pb \
-  | jq '.resourceLogs[].scopeLogs[].logRecords[0] | {body, severityText, traceId, spanId}'
+  | jq '.resourceLogs[].scopeLogs[0].logRecords[0] | {body, severityText, traceId, spanId}'
 
 # スパン
 python decode_otlp.py ./otlp-dump/traces/<ファイル名>.pb \
-  | jq '.resourceSpans[].scopeSpans[].spans[0] | {name, traceId, spanId}'
+  | jq -c '.resourceSpans[].scopeSpans[].spans[] | {name, traceId, spanId}'
 ```
 
 ### 確認すること
 
-ドキュメントから読み取れる想定と、実機の結果を並べます。
+ドキュメントから読み取れる想定と、実機の結果を並べます。結果は 2026年12月22日に `ap-northeast-1` で、上の構成を約15分動かして確認したものです。
 
 | 確認項目 | ドキュメントから読み取れる想定 | 結果 |
 | --- | --- | --- |
-| 作成時のテスト送信 | フィルターの作成時に `/v1/logs` と `/v1/traces` へテスト送信が届く | 検証後に記入 |
-| リクエストの形 | gzip 圧縮した OTLP の protobuf。API キーは `x-api-key` ヘッダ | 検証後に記入 |
-| 届くまでの時間 | 数秒以内（What's New の記載） | 検証後に記入 |
-| awslogs ドライバのログ | `body` に元のメッセージの文字列。JSON はパースされず、severity、trace ID、span ID は空 | 検証後に記入 |
-| awslogs ドライバのログの属性 | `aws.log.group.names` などに加え、ECS 由来なので `cloud.platform=aws_ecs` などが付く | 検証後に記入 |
-| OTLP で取り込んだログ | 元の resource、attributes、trace ID、span ID を保ったまま `aws.log.*` が追加される | 検証後に記入 |
-| `aws/spans` のスパン | traces 側の URL に届き、`service.name` などのリソース属性が保たれる | 検証後に記入 |
-| `@data_format` での絞り込み | `aws/spans` のフィルターからは traces 側だけに届く | 検証後に記入 |
+| 作成時のテスト送信 | フィルターの作成時に `/v1/logs` と `/v1/traces` へテスト送信が届く | `/otel-demo/app` のフィルターでは両方に届いた。`@data_format` で絞り込んだ `aws/spans` のフィルターでは `/v1/traces` だけに届いた |
+| リクエストの形 | gzip 圧縮した OTLP の protobuf。API キーは `x-api-key` ヘッダ | 想定どおり。`Content-Type: application/x-protobuf`、`Content-Encoding: gzip` で、`x-api-key` ヘッダの値はシークレットの値と一致した |
+| 届くまでの時間 | 数秒以内（What's New の記載） | ログはタイムスタンプから 1.6〜2.6 秒、スパンは終了時刻から 4〜5 秒で受け口に届いた。スパンの時間には、アプリが CloudWatch へ送るまでのバッチの待ち時間も含まれる |
+| awslogs ドライバのログ | `body` に元のメッセージの文字列。JSON はパースされず、severity、trace ID、span ID は空 | 想定どおり。Spring Boot のログ1行が、時刻やログレベルを含んだまま `body` の文字列に入った。`severityText`、`traceId`、`spanId` は空 |
+| awslogs ドライバのログの属性 | `aws.log.group.names` などに加え、ECS 由来なので `cloud.platform=aws_ecs` などが付く | `aws.log.group.names`、`aws.log.stream.names` と各 ARN、`cloud.provider`、`cloud.platform=aws_ecs`、`cloud.account.id`、`cloud.region`、`aws.ecs.cluster.arn` の9つが付いた。scope とログレコードの attributes は空 |
+| OTLP で取り込んだログ | 元の resource、attributes、trace ID、span ID を保ったまま `aws.log.*` が追加される | resource、scope、severity、trace ID、span ID は保たれた。resource の属性はアプリが送ったスパンと完全に同じで、CloudWatch が追加した属性はなかった（後述） |
+| `aws/spans` のスパン | traces 側の URL に届き、`service.name` などのリソース属性が保たれる | 想定どおり。`GET /work`、`DynamoDb.PutItem`、`DynamoDb.GetItem` の3スパンが1リクエストで届き、`service.name=otel-demo-ecs` などのリソース属性も保たれた |
+| `@data_format` での絞り込み | `aws/spans` のフィルターからは traces 側だけに届く | `/v1/logs` に `aws/spans` 由来のデータは届かなかった。ただし検証中の `aws/spans` にスパン以外のイベントがあったかは確認していない |
 
-検証して気づいたこと：検証後に記入
+受信用 Lambda 関数のログです。23:02:45 の `unauthorized` は手順2の最後に curl で送ったもの、23:04:18 の `unauthorized` は後述のヘッダ名を間違えたテストです。
+
+![受信用 Lambda 関数のログ](/images/aws-otel-2026/10_receiver_log.png)
+
+awslogs ドライバのログ（1件目）、OTLP で取り込んだログ（2件目）、同じリクエストのスパンを並べました。OTLP で取り込んだログの `traceId` と `spanId` は、スパンの `GET /work` と一致しています。awslogs ドライバのログは同じ内容の出力でも `traceId` が空なので、外部のバックエンドではトレースと結び付きません。
+
+![ログレコードとスパンの比較](/images/aws-otel-2026/11_log_records.png)
+
+![awslogs ドライバのログのリソース属性](/images/aws-otel-2026/12_awslogs_resource.png)
+
+### 検証して気づいたこと
+
+**OTLP で取り込んだログの `aws.log.stream.names` は、実際のログストリームを指さない**
+
+OTLP で取り込んだログは、CloudWatch Logs ではログストリーム `otel-ecs` に保存されています。ところが、届いたログの `aws.log.stream.names` は awslogs ドライバのストリーム `app/app/<タスク ID>` でした。ADOT Java エージェントの ECS 用のリソース検出が、タスクメタデータの awslogs の設定から `aws.log.*` と `cloud.*` を先に付けていて、CloudWatch Logs は同じ接頭辞の属性を上書きしないためです。この挙動はドキュメントの記載どおりですが、外部のバックエンドで「どのストリームのログか」を `aws.log.stream.names` で判断すると、取り違えることがあります。
+
+**作成時の検証で弾かれる条件**
+
+フィルターの作成時に、次の3つは作成に失敗しました。ヘッダ名の誤りは受け口が 401 を返したことで、テスト送信の失敗として扱われています。`http://` とポート 8443 は、テスト送信の前の入力チェックで弾かれました。
+
+![作成時の検証で失敗した例](/images/aws-otel-2026/13_create_errors.png)
+
+**テストのレコードは送信先に残る**
+
+フィルターを作成・更新するたびに、`CWL CONTROL MESSAGE: Checking health of destination OTLP endpoint.` のログレコードやスパンが送信先に届きます。リソース属性は空でした。外部のバックエンドでは、このメッセージを除外するフィルターを用意しておくとよさそうです。
 
 ### 後片付け
 
 作ったものを逆順に消します。KMS キーはすぐには消せず、最短でも7日の削除待機期間を経てから削除されます。
 
 ```bash
-aws logs delete-subscription-filter --log-group-name "$APP_OTLP_LOG_GROUP" --filter-name $PREFIX-otlp-logs
-aws logs delete-subscription-filter --log-group-name "$APP_AWSLOGS_LOG_GROUP" --filter-name $PREFIX-awslogs
+aws logs delete-subscription-filter --log-group-name "$APP_LOG_GROUP" --filter-name $PREFIX-app-logs
 aws logs delete-subscription-filter --log-group-name "aws/spans" --filter-name $PREFIX-spans
 
 aws lambda delete-function --function-name $PREFIX-receiver
@@ -927,7 +970,7 @@ aws kms delete-alias --alias-name alias/$PREFIX
 aws kms schedule-key-deletion --key-id $KEY_ID --pending-window-in-days 7
 ```
 
-費用の目安：検証後に記入（CMK とシークレットはそれぞれ月額の時間按分、Lambda と S3 は検証程度の量ならわずかです。サブスクリプションフィルターの OTLP 配信そのものの料金は、執筆時点の料金ページで確認できなかったため、実際の請求で確かめて追記します）
+費用の目安：この章で足したもののうち、月額で課金されるのは CMK（1キー月額1ドル）とシークレット（1件月額0.40ドル）で、どちらも使った時間で按分されます。Lambda と S3 は、検証程度の量ならわずかです。サブスクリプションフィルターの OTLP 配信そのものの料金は、2026年12月22日時点で [CloudWatch の料金ページ](https://aws.amazon.com/cloudwatch/pricing/)にも What's New にも記載がありませんでした。本番で使う前に、料金ページと請求で確認してください。
 
 ## 最後に
 
@@ -961,4 +1004,4 @@ AWS の OpenTelemetry 対応はまだ進化中なので、今後さらに選択�
 
 ---
 
-*本記事の技術的記述は、CloudWatch OTLP エンドポイント仕様、collector-less / ADOT SDK 手順、OpenTelemetry Collector 設定例、Application Signals のトレース↔ログ相関・サンプリング、OpenTelemetry Go 計装の各公式ドキュメント（2026年6月時点）を参照して裏取りしています。加えて第8章の内容は、3経路を ECS Fargate 上で `ap-northeast-1` に実際にデプロイして確認した実機検証に基づきます（ADOT Java エージェント 2.11.2-aws、`otel/opentelemetry-collector-contrib:0.119.0` で検証）。メトリクスの OTLP 直接取り込みおよび Go の zero-code 計装はいずれも進行中／プレビューのため、本番採用前に最新の提供状況を確認してください。第10章（2026年12月追記）の仕様は、2026年12月19日時点のサブスクリプションフィルター関連の公式ドキュメントで確認しています。*
+*本記事の技術的記述は、CloudWatch OTLP エンドポイント仕様、collector-less / ADOT SDK 手順、OpenTelemetry Collector 設定例、Application Signals のトレース↔ログ相関・サンプリング、OpenTelemetry Go 計装の各公式ドキュメント（2026年6月時点）を参照して裏取りしています。加えて第8章の内容は、3経路を ECS Fargate 上で `ap-northeast-1` に実際にデプロイして確認した実機検証に基づきます（ADOT Java エージェント 2.11.2-aws、`otel/opentelemetry-collector-contrib:0.119.0` で検証）。メトリクスの OTLP 直接取り込みおよび Go の zero-code 計装はいずれも進行中／プレビューのため、本番採用前に最新の提供状況を確認してください。第10章（2026年12月追記）の仕様は、2026年12月19日時点のサブスクリプションフィルター関連の公式ドキュメントで確認し、2026年12月22日に第8章と同じ ECS Fargate の環境（経路A）で実機検証しています。*
