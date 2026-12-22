@@ -10,9 +10,9 @@ published: false
 
 とある SIer でインフラの設計・構築をしている ryosaan（@hr0hr57）です。
 
-12 月 22 日の AWS Community Builders Advent Calendar で「[CloudWatch Profiles で「どの関数が重いか」まで追ってみた](https://zenn.dev/nnydtmg/articles/aws-cloudwatch-profiles)」を書きました。そこでは、遅くなった時間帯と普段の時間帯を差分ビューで比べたり、遅いトレースから 1 リクエスト分のプロファイルを開いたりして、原因の関数を探しました。どちらも、探す場所と時間帯を決めるのは人です。
+12 月 22 日の AWS Community Builders Advent Calendar で「[CloudWatch Profiles で「どの関数が重いか」まで追ってみた](https://zenn.dev/nnydtmg/articles/aws-cloudwatch-profiles)」を書きました。そこでは、遅くなった時間帯と普段の時間帯を差分ビューで比べたり、遅いトレースから 1 リクエスト分のプロファイルを開いたりして、原因の関数を探しました。どちらも探す場所と時間帯を決めるのは人です。
 
-CloudWatch Omni には、異常を自動で見つけてまとめる **Observations**（プレビュー）があります。ドキュメントには、プロファイルを送っていると、Observations が CPU やメモリを使う関数や、遅さの原因になる関数を指せると書かれています。今回はこれを確かめます。
+CloudWatch Omni には異常を自動で見つけてまとめる **Observations**（プレビュー）があります。ドキュメントには、プロファイルを送っていると、Observations が CPU やメモリを使う関数や、遅さの原因になる関数を指せると書かれています。今回はこれを確かめます。
 
 この記事で確かめることは次の 1 つです。
 
@@ -22,7 +22,7 @@ CloudWatch Omni には、異常を自動で見つけてまとめる **Observatio
 
 ## CloudWatch Observations とは
 
-Observations は、CloudWatch に送っているテレメトリを継続的に分析して、異常をまとめて知らせる機能です。2026 年 12 月時点でプレビューで、us-east-1、us-west-2、eu-west-1 で使えます。プレビュー中は追加料金がかかりません（[Observations in CloudWatch Omni](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-observations.html)）。
+Observations は CloudWatch に送っているテレメトリを継続的に分析して、異常をまとめて知らせる機能です。2026 年 12 月時点でプレビューで、us-east-1、us-west-2、eu-west-1 で使えます。プレビュー中は追加料金がかかりません（[Observations in CloudWatch Omni](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-observations.html)）。
 
 ドキュメントの説明を、今回の検証に関係するところだけまとめます。
 
@@ -31,13 +31,13 @@ Observations は、CloudWatch に送っているテレメトリを継続的に�
 - 関連する anomaly をまとめたものが **observation** です。タイトル、要約、推論、影響を受けたサービス、証拠が付きます
 - 変更イベント、リポジトリのコード、プロファイルがあると、anomaly 同士の関連付けが強くなります
 
-プロファイルについては、[Turn on Observations](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-observations-turn-on.html) の「Enrich your observations」に、プロファイルについての説明があります。要約すると、プロファイルを送っていれば、問題が起きている間に CPU やメモリを最も使う関数や、遅さの原因になる関数を、observation が指せるようになるという内容です。
+[Turn on Observations](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-observations-turn-on.html) の「Enrich your observations」には、プロファイルについての説明があります。要約すると、プロファイルを送っていれば、問題が起きている間に CPU やメモリを最も使う関数や、遅さの原因になる関数を、observation が指せるようになるという内容です。
 
 一方で、API の `ListAnomalies` が返す anomaly の種類（`signalType`）は `logs`、`metrics`、`traces` の 3 つだけです。プロファイルそのものが anomaly になるわけではなく、observation を説明する材料として使われるという位置付けだと読みました。
 
 ## 検証の組み立て
 
-前回の検証キット（[nnydtmg/cloudwatch-profiles-verify](https://github.com/nnydtmg/cloudwatch-profiles-verify)）を使います。EC2 1 台で Java のサンプルアプリを動かし、負荷スクリプトが常にリクエストを送っています。`./mode.sh java slow` に切り替えると、`/api/report` が遅い実装に変わります。遅い実装の関数は、1 行ごとに `Pattern.compile` する `sumOrdersSlow` と、String の `+` 連結を繰り返す `buildCsvSlow` です。
+前回の検証キット（[nnydtmg/cloudwatch-profiles-verify](https://github.com/nnydtmg/cloudwatch-profiles-verify)）を使います。EC2 1 台で Java のサンプルアプリを動かし、負荷スクリプトが常にリクエストを送っています。`./mode.sh java slow` に切り替えると、`/api/report` が遅い実装に変わります。遅い実装の関数は 1 行ごとに `Pattern.compile` する `sumOrdersSlow` と、String の `+` 連結を繰り返す `buildCsvSlow` です。
 
 今回はこのアプリから、トレースとメトリクスも CloudWatch に送ります。Observations が anomaly を見つける材料にするためです。ログは送りません。
 
@@ -51,9 +51,17 @@ Observations は、CloudWatch に送っているテレメトリを継続的に�
 
 2 回目で eBPF profiler も止めるのは、前回の検証で、eBPF profiler の Java のデータも `profiles-demo-java` に入っていたためです。ADOT Java エージェントのプロファイラだけを止めても、Java のプロファイルはなくなりません。
 
+ADOT Java エージェント 2.32.0 の起動ログには、次の警告が出ていました。
+
+```
+OTEL_AWS_SERVICE_EVENTS_FUNCTION_INSTRUMENT_ENABLED=true but OTEL_AWS_SERVICE_EVENTS_PACKAGES_INCLUDE is empty — no functions will be instrumented. Set PACKAGES_INCLUDE to opt in.
+```
+
+関数単位のスパンは作られず、スパン名は `GET /api/report` のような操作名だけです。そのため、observation に `sumOrdersSlow` などの関数名が出れば、その出どころはプロファイルだと判断できます。この設定は比べる条件を崩さないよう変えていません。
+
 ### 1 週間の追加検証
 
-最初の 1 回で anomaly が出なかったので、遅延の大きさ、長さ、トラフィックを変えたパターンを足しました。どのパターンも、プロファイラありで 1 回、プロファイラを止めて 3 時間後にプロファイラなしで 1 回、同じことを行っています。
+最初の 1 回で anomaly が出なかったので、遅延の大きさ、長さ、トラフィックを変えたパターンを足しました。プロファイラなしの 2 回目は各パターンの中で行っています。どのパターンもプロファイラありで 1 回、プロファイラを止めて 3 時間後にプロファイラなしで 1 回、同じことを行っています。
 
 | パターン | やること | 確かめること |
 | --- | --- | --- |
@@ -63,15 +71,7 @@ Observations は、CloudWatch に送っているテレメトリを継続的に�
 | P3 | 負荷を 3 倍にして 1 日半ほどたってから slow を 60 分 | リクエスト数が少ないことが理由か |
 | P4 | CPU 上限 3%、負荷 3 倍、slow を同時に 60 分 | `/api/report` と `/api/wait` が同時に遅くなれば出るか |
 
-負荷 3 倍は、負荷スクリプトのワーカーを 1 から 3 に増やしたものです。P3 の前（12 月 19 日）に 3 倍にし、P3 の後（12 月 21 日）に 1 に戻しました。
-
-ADOT Java エージェント 2.32.0 の起動ログには、次の警告が出ていました。
-
-```
-OTEL_AWS_SERVICE_EVENTS_FUNCTION_INSTRUMENT_ENABLED=true but OTEL_AWS_SERVICE_EVENTS_PACKAGES_INCLUDE is empty — no functions will be instrumented. Set PACKAGES_INCLUDE to opt in.
-```
-
-関数単位のスパンは作られず、スパン名は `GET /api/report` のような操作名だけです。そのため、observation に `sumOrdersSlow` などの関数名が出れば、その出どころはプロファイルだと判断できます。この設定は、比べる条件を崩さないよう変えていません。
+負荷 3 倍は負荷スクリプトのワーカーを 1 から 3 に増やしたものです。P3 の前（12 月 19 日）に 3 倍にし、P3 の後（12 月 21 日）に 1 に戻しました。
 
 ## 構成
 
@@ -118,7 +118,7 @@ Environment=OTEL_METRIC_EXPORT_INTERVAL=60000
 }
 ```
 
-トレースを OTLP で送るには Transaction Search を有効にしておく必要があります。私のアカウントの us-east-1 では、前回の検証から有効のままでした。
+トレースを OTLP で送るには Transaction Search を有効にしておく必要があります。私のアカウントの us-east-1 では前回の検証から有効のままでした。
 
 ![Transaction Search の設定画面。構造化ログとしての取り込みが有効、インデックス率 1%](/images/aws-cloudwatch-observations-profiles/01_transaction_search.jpg)
 *Transaction Search の設定画面*
@@ -163,7 +163,7 @@ aws cloudwatchomni get-intelligence-configuration --region us-east-1
 
 ## 手順
 
-検証キットは、続編用の構成を環境変数で切り替えられるようにしました。何も付けなければ前回の記事と同じ構成です。
+検証キットは続編用の構成を環境変数で切り替えられるようにしました。何も付けなければ前回の記事と同じ構成です。
 
 <!-- TODO: 記事公開時に付けるタグの URL に差し替える -->
 https://github.com/nnydtmg/cloudwatch-profiles-verify
@@ -192,7 +192,7 @@ export STACK=cw-observations-verify OBSERVATIONS=on
 ![Application Signals のサービス一覧。ほかのサービスは隠しています](/images/aws-cloudwatch-observations-profiles/06_appsignals_services.jpg)
 *Application Signals のサービス一覧（ほかのサービスは隠しています）*
 
-一方、Omni のサービス一覧の画面には、デプロイから約 45 分たっても何も出ませんでした。そこで、Omni がサービスの関係を持っているコンテキストグラフを CLI で見ました。
+一方、Omni のサービス一覧の画面にはデプロイから約 45 分たっても何も出ませんでした。そこで、Omni がサービスの関係を持っているコンテキストグラフを CLI で見ました。
 
 ```bash
 aws cloudwatchomni get-context-graph --region us-east-1 \
@@ -267,7 +267,7 @@ aws cloudwatchomni list-anomalies --region us-east-1 \
 }
 ```
 
-`evidenceSamples` には、上限を超えた 5 分間の p99 と上限の値が入っていました。関数名やプロファイルを指す項目はありません。
+`evidenceSamples` には上限を超えた 5 分間の p99 と上限の値が入っていました。関数名やプロファイルを指す項目はありません。
 
 ### 1 件だけ出た observation
 
@@ -288,7 +288,7 @@ aws cloudwatchomni list-observations --region us-east-1 \
 }
 ```
 
-まとめられた anomaly は、どれも `metrics` の 3 件です。
+まとめられた anomaly は 3 件で、どれも `metrics` です。
 
 | メトリクス | severity | 内容 |
 | --- | --- | --- |
@@ -311,9 +311,9 @@ Severity が Low なので、Omni の Observations 一覧の既定のフィル�
 ![ProcessedSpans の anomaly。約 200 から約 580 に上がった直後の 30 分ほどが赤い区間](/images/aws-cloudwatch-observations-profiles/12_observation_anomaly_processedspans.jpg)
 *ProcessedSpans の anomaly*
 
-このとき Java アプリは速い実装のままなので、原因になる遅い関数はありません。observation の詳細を Open で全体表示しても、関数名やプロファイルの証拠はありませんでした。詳細には「Investigate」ボタンもありますが、調査を始めて追加の処理が走るため押していません。
+このとき Java アプリは速い実装のままなので、原因になる遅い関数はありません。observation の詳細を Open で全体表示しても、関数名やプロファイルの証拠はありませんでした。詳細には「Investigate」ボタンもありますが、押すと調査が始まるため押していません。
 
-逆の変化では observation は出ませんでした。12 月 21 日 16:12 にワーカーを 3 から 1 に戻すと、anomaly が 3 件出ました。`traces` の `rate_drop`（medium）が `/api/report` と `/api/wait` に 1 件ずつと、`metrics` の processedSpans の低下です。
+負荷を戻したときは、observation は出ませんでした。12 月 21 日 16:12 にワーカーを 3 から 1 に戻すと、anomaly が 3 件出ました。`traces` の `rate_drop`（medium）が `/api/report` と `/api/wait` に 1 件ずつと、`metrics` の processedSpans の低下です。
 
 processedSpans の anomaly は severity が info でした。`details` には `demoted_from: critical` と `uncorroborated: true` が付いていました。
 
@@ -326,7 +326,7 @@ processedSpans の anomaly は severity が info でした。`details` には `d
 | P1 の Latency の平均（5 分ごと） | 44〜47ms | 18〜22ms |
 | 関数名（`sumOrdersSlow` / `buildCsvSlow`） | 出ない | 出ない |
 
-Omni の出力には、プロファイラの有無による差がありませんでした。差が出たのは遅延の大きさです。CPU 上限 10% の P1 では、プロファイラありのほうが平均で 2 倍以上遅くなりました。CPU が足りない状態では、プロファイラ自身の CPU 使用も遅延に加わったとみています（推測。プロファイラの CPU 使用は測っていません）。
+Omni の出力にはプロファイラの有無による差がありませんでした。差が出たのは遅延の大きさです。CPU 上限 10% の P1 では、プロファイラありのほうが平均で 2 倍以上遅くなりました。CPU が足りない状態では、プロファイラ自身の CPU 使用も遅延に加わったとみています（推測。プロファイラの CPU 使用は測っていません）。
 
 ## うまくいかなかった原因の推定
 
@@ -344,17 +344,17 @@ Omni の出力には、プロファイラの有無による差がありません
 
 まとまった 1 件とまとまらなかった回を比べると、違いは次の 2 つです。
 
-- **severity**：まとまった 1 件には critical の anomaly（processedSpans）が入っていました。まとまらなかった回の anomaly は、どれも medium 以下です。負荷を戻したときの processedSpans は、critical から info に下げられ（`demoted_from: critical`）、`uncorroborated: true`（裏付けなし）と付いていました
-- **原因側のシグナル**：まとまった 1 件では、CPU が上がり、キューがたまり、span 数が増えるという順序のある 3 つのメトリクスがずれていました。遅延を入れた回にずれたのは、応答時間（traces の latency_spike）だけです。CPU などのメトリクスに anomaly は出ていません
+- まとまった 1 件には severity が critical の anomaly（processedSpans）が入っていました。まとまらなかった回の anomaly は、どれも medium 以下です。負荷を戻したときの processedSpans は、critical から info に下げられ（`demoted_from: critical`）、`uncorroborated: true`（裏付けなし）と付いていました
+- まとまった 1 件では原因側のシグナルとして、CPU が上がり、キューがたまり、span 数が増えるという順序のある 3 つのメトリクスがずれていました。遅延を入れた回にずれたのは、応答時間（traces の latency_spike）だけです。CPU などのメトリクスに anomaly は出ていません
 
 ここから、critical の anomaly があり、それを別のシグナルが裏付けるときに observation になるのではないかと推定しています。応答時間の anomaly は結果側のシグナルで、原因側のメトリクスが動かなければ、何本出ても medium のまま単独で残るという見方です。
 
 ほかに、今回の環境には次の条件がありました。
 
 - サービスが `profiles-demo-java` の 1 つだけで、ほかのサービスとのつながりがない
-- `./mode.sh` の切り替えは Omni から見えるデプロイや変更のイベントではなく、AWS のイベントや GitHub もつないでいない
+- `./mode.sh` の切り替えは Omni から見えるデプロイや変更のイベントではない。AWS のイベントや GitHub もつないでいない
 
-ドキュメントでは、サービスのつながり（context graph）や変更イベントは anomaly 同士の関連付けを強める材料とされています。どちらもない環境だったことも、まとまらなかった理由の候補です。
+ドキュメントでは、サービスのつながり（context graph）や変更イベントは anomaly 同士の関連付けを強める材料とされています。どちらもない環境だったこともまとまらなかった理由の候補です。
 
 ### 関数名が出なかった
 
@@ -374,7 +374,7 @@ Omni の出力には、プロファイラの有無による差がありません
 
 - パターンごとに 1 回ずつ（P1 は 2 回）の結果です。順番（あり → なし）の影響もありえます
 - `./profiler.sh off` で Java アプリを再起動するので、プロファイラなしの回の前に数時間空けて、再起動による変化と混ざらないようにしています
-- サービスは 1 つだけで、ログ、変更イベント、ほかのサービスとのつながりはありません。observation のまとめ方の推定は、この条件の下での観測からの推測です
+- サービスは 1 つだけで、ログ、変更イベント、ほかのサービスとのつながりはありません。observation のまとめ方の推定はこの条件の下での観測からの推測です
 - 「Investigate」の調査は試していません
 - Observations はプレビューです。出力の形や判断は変わる可能性があります
 
@@ -392,7 +392,7 @@ Omni のドメインとスペース、IAM ロール、AWS Config のサービス
 - 2026 年 12 月 16〜22 日に、遅い処理を 11 回入れました（最初の 1 回と、追加の 10 回）。遅延の間に observation は 1 回も出ず、プロファイルがあると Observations が関数名まで指すかは確かめられませんでした
 - anomaly は、p99 が上限の 40 倍以上になった 6 回だけ出ました。どれも `latency_spike`（medium）で、observation にはまとまりませんでした。observation にまとまらない anomaly は Omni の画面に出ないので、`aws cloudwatchomni list-anomalies` で時間範囲を指定して見ます
 - observation が出たのは、遅延のない負荷の増加で、CPU、キュー、span 数のメトリクスがまとまった 1 回だけでした。Severity が Low なので、既定のフィルターでは一覧に出ません
-- まとまる条件は、critical の anomaly とそれを裏付けるシグナルがそろうことではないかと推定しています。次は、遅延と一緒に CPU などのメトリクスも動く形で試したいと思います
+- まとまる条件は critical の anomaly とそれを裏付けるシグナルがそろうことではないかと推定しています。次は遅延と一緒に CPU などのメトリクスも動く形で試したいと思います
 
 ## 参考
 
