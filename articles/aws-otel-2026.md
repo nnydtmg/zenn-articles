@@ -837,6 +837,18 @@ OTLP で取り込んだログと awslogs ドライバのログを別のロググ
 
 `describe-subscription-filters` の結果に `otlpDestination` があり、`destinationArn` がなければ設定は入っています。シークレットの値は返らず、ARN だけが表示されます。検証では、指定しなかった `maxPayloadSizeInBytes` に既定値の `1048576`（1MiB）が入っていました。
 
+コンソールでも、ロググループの「サブスクリプションフィルター」タブで確認できます。送信先の列には関数 URL が表示されます。`aws/spans` のフィルターには、フィールド選択基準の列に `@data_format = "AWS-OTEL-TRACE-V1"` が入っています。
+
+![/otel-demo/app のサブスクリプションフィルター](/images/aws-otel-2026/14_console_filter_app.png)
+
+![aws/spans のサブスクリプションフィルター](/images/aws-otel-2026/15_console_filter_spans.png)
+
+`aws/spans` のロググループの詳細では、「サブスクリプションフィルター」の欄が「サポートされていません」と表示されていました。それでも、タブの一覧にはフィルターが表示され、スパンも配信されています。2026年12月22日時点のコンソールの表示で、配信には影響しませんでした。
+
+コンソールの「作成」メニューには、OTLP 用の「Create OTLP endpoint destination subscription filter」が追加されていました（2026年12月22日時点では英語の表示です）。この章では CLI と SDK で作ったため、コンソールからの作成は試していません。
+
+![サブスクリプションフィルターの作成メニュー](/images/aws-otel-2026/16_console_create_menu.png)
+
 作成は1秒前後で終わり、その間に受け口へテスト送信が届きました。届いたのは本文（スパンの場合はスパン名）が `CWL CONTROL MESSAGE: Checking health of destination OTLP endpoint.` のログレコードかスパンで、受け口が 2xx を返すとそのまま S3 に保存されます。外部のバックエンドに送る場合も、このテストのレコードが残ります。
 
 作成が `Could not deliver test message to HTTP endpoint` で失敗したときは、テスト送信が届かなかったか、2xx 以外が返っています。Lambda 関数のログで `unauthorized` が出ていないか、シークレットのリソースポリシーに `logs.amazonaws.com` が入っているかを確認します。
@@ -851,6 +863,10 @@ OTLP で取り込んだログと awslogs ドライバのログを別のロググ
 aws logs tail /aws/lambda/$PREFIX-receiver --since 10m
 aws s3 sync s3://$BUCKET ./otlp-dump
 ```
+
+コンソールで見る場合は、受信用 Lambda 関数のロググループ `/aws/lambda/$PREFIX-receiver` で `"path"` を検索します。下の画像では、`/v1/traces` への配信を1件展開しています。
+
+![受信用 Lambda 関数のログ（コンソール）](/images/aws-otel-2026/17_console_receiver_log.png)
 
 保存したファイルは OTLP の protobuf そのままなので、`opentelemetry-proto` でデコードして JSON にします。`traceId` と `spanId` は protobuf では bytes 型で、`MessageToDict` のままだと base64 の文字列になります。CloudWatch のコンソールや X-Ray と見比べやすいように、16進数に直して出力します。
 
