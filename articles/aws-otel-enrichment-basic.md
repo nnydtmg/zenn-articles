@@ -6,12 +6,6 @@ topics: ["aws", "cloudwatch", "opentelemetry", "promql", "observability"]
 published: false
 ---
 
-<!--
-下書きメモ（公開前に消す）
-- 検証は 2026-12-22 に us-east-1 で実施済み（検証キットは src/otel-enrichment/）
-- 事実は 2026-12-14 時点の公式ドキュメントで確認したもの。公開前にもう一度リンク先を確認する
--->
-
 ## はじめに
 
 メトリクスやトレースに「どこの・誰の・どの環境の」データかを示す情報を足しておくと、あとから同じクエリで横断して見られるようになります。OpenTelemetry（以下 OTel）では、この情報の付け足しを一般に「エンリッチメント」と呼びます。
@@ -35,9 +29,7 @@ OTel のテレメトリには、データ点そのものに付く属性（datapo
 | 計装側（SDK・エージェント） | `OTEL_RESOURCE_ATTRIBUTES`、`OTEL_SERVICE_NAME`、SDK のリソース検出 | サービス名、バージョン、環境など、アプリ自身が知っていること |
 | Collector 側 | `resource` / `resourcedetection` / `transform` プロセッサ | ホストやクラウドの情報、全アプリ共通のラベル、名前の正規化 |
 | バックエンド側 | 取り込み時の加工、リソースタグの付与 | アプリや Collector を触らずに後から足したいもの |
-たとえば、以前書いた CloudWatch Profiles の検証環境では、Java アプリの起動時に `OTEL_RESOURCE_ATTRIBUTES=deployment.environment=advent-calendar` を渡していました。これが「計装側のエンリッチメント」のいちばん素朴な形です。
-
-<!-- TODO: アドカレ記事へのリンクを入れる -->
+たとえば、以前書いた [CloudWatch Profiles の記事](https://zenn.dev/nnydtmg/articles/aws-cloudwatch-profiles)の検証環境では、Java アプリの起動時に `OTEL_RESOURCE_ATTRIBUTES=deployment.environment=advent-calendar` を渡していました。これが「計装側のエンリッチメント」のいちばん素朴な形です。
 
 ### 何のためにエンリッチメントするのか
 
@@ -395,8 +387,6 @@ CloudWatch の PromQL でもエラーにならず、`"@resource.host.id"` のよ
 | コンソール | 選んだほう | 「Basic enrichment」だけをオンにする |
 
 Terraform は、公式ドキュメントの例でもタグ付きレベルとして説明されていて、前提の `aws_observabilityadmin_telemetry_enrichment` も必要です。基本レベルだけを使いたい場合は、いまのところ CloudFormation か CLI で有効にするのが確実です。
-
-<!-- 公開前に Terraform Registry の aws_cloudwatch_otel_enrichment を再確認（Pulumi の同じリソースのページで引数を確認した） -->
 
 ### すでに有効なら start は何もしない
 
