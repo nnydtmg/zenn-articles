@@ -28,6 +28,16 @@ Claude Code との大きな違いは、文脈の置き場所です。Claude Code
 | コネクタ | [Connectors](https://docs.aws.amazon.com/quick/latest/userguide/integrations-connectors.html)、[ローカル MCP](https://docs.aws.amazon.com/quick/latest/userguide/local-connectors.html) | セットアップ |
 | パーミッション | [操作ごとの許可設定](https://docs.aws.amazon.com/quick/latest/userguide/system-tools.html)、[Smart Approvals](https://docs.aws.amazon.com/quick/latest/userguide/managing-smart-approvals.html) | 半自動化のサイクル |
 | 定期実行 | [Routines](https://docs.aws.amazon.com/quick/latest/userguide/working-with-routines.html) | コンテキストの複利 |
+| モノレポ | 作業フォルダー、[Spaces](https://docs.aws.amazon.com/quick/latest/userguide/working-with-spaces.html) | コンテキストの複利 |
+| サブエージェント | [Agents](https://docs.aws.amazon.com/quick/latest/userguide/custom-agents.html) | 拡張 |
+| Claude Code 本体 | コーディングエージェント（Claude Code、Kiro などを呼び出す） | コーディングエージェントにつなぐ |
+
+## 最初に押さえておくセキュリティ
+本編は第2章で、最初に押さえるセキュリティの基本を説明します。AWS Quick では、次の3点を最初に決めておくのがよさそうです。詳しくは、それぞれの章に書きました。
+
+- AWS Quick に渡すフォルダーは、作業用の1つだけにする（セットアップ）
+- 書き込みや送信のような、やり直せない操作は承認を必須にしておく（半自動化のサイクル）
+- メールやファイルの中の指示に従わせない、見せたくない情報はつながない（ガバナンスとセキュリティ）
 
 ## 料金プラン
 個人向けは、[aws.com/quick](https://aws.amazon.com/quick/) から新規登録すると、**30日間 Plus プランを無料**で使えます。AWS アカウントもクレジットカードも不要です（[FAQ](https://aws.amazon.com/quick/faqs/)）。
