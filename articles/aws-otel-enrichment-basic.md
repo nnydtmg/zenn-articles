@@ -10,7 +10,7 @@ published: false
 
 メトリクスやトレースに「どこの・誰の・どの環境の」データかを示す情報を足しておくと、あとから同じクエリで横断して見られるようになります。OpenTelemetry（以下 OTel）では、この情報の付け足しを一般に「エンリッチメント」と呼びます。
 
-AWS 上でこれを考えると、付けられる場所がいくつもあります。アプリの計装、Collector、そして 2026 年に入って CloudWatch 側にも OTel ネイティブの取り込みと加工の仕組みがそろってきました。さらに 2026 年 11 月 27 日には、AWS サービスのメトリクスを OTel 形式にする「基本エンリッチメント」が追加料金なしになりました。
+AWS 上でこれを考えると、付けられる場所がいくつもあります。アプリの計装、Collector、そして 2026 年に入って CloudWatch 側にも OTel ネイティブの取り込みと加工の仕組みがそろってきました。さらに 2026 年 11 月 27 日には AWS サービスのメトリクスを OTel 形式にする「基本エンリッチメント」が追加料金なしになりました。
 
 この記事では、OTel のエンリッチメントを AWS 上でどこで付けるかを 4 つの場所に分けて整理し、そのうえで今回無料になった部分と、有効化するときの料金の落とし穴をまとめます。
 
@@ -22,13 +22,14 @@ AWS 上でこれを考えると、付けられる場所がいくつもありま�
 
 OTel のテレメトリには、データ点そのものに付く属性（datapoint attributes）とは別に、「このテレメトリを出したもの」を表す **リソース属性** があります。`service.name`、`deployment.environment.name`、`cloud.region`、`host.id` などがその例で、セマンティック規約で名前が決められています。
 
-エンリッチメントは、このリソース属性（や必要に応じて datapoint 属性）を足していくことです。付けられる場所は大きく 3 つあります。
+エンリッチメントはこのリソース属性（や必要に応じて datapoint 属性）を足していくことです。付けられる場所は大きく 3 つあります。
 
 | 場所 | 例 | 向いているもの |
 |---|---|---|
 | 計装側（SDK・エージェント） | `OTEL_RESOURCE_ATTRIBUTES`、`OTEL_SERVICE_NAME`、SDK のリソース検出 | サービス名、バージョン、環境など、アプリ自身が知っていること |
 | Collector 側 | `resource` / `resourcedetection` / `transform` プロセッサ | ホストやクラウドの情報、全アプリ共通のラベル、名前の正規化 |
 | バックエンド側 | 取り込み時の加工、リソースタグの付与 | アプリや Collector を触らずに後から足したいもの |
+
 たとえば、以前書いた [CloudWatch Profiles の記事](https://zenn.dev/nnydtmg/articles/aws-cloudwatch-profiles)の検証環境では、Java アプリの起動時に `OTEL_RESOURCE_ATTRIBUTES=deployment.environment=advent-calendar` を渡していました。これが「計装側のエンリッチメント」のいちばん素朴な形です。
 
 ### 何のためにエンリッチメントするのか
@@ -37,14 +38,14 @@ OTel のテレメトリには、データ点そのものに付く属性（datapo
 
 属性を足しておくと、次のことがクエリ 1 本でできるようになります。
 
-- **絞り込みと集計**：本番だけ、チームごと、サービスごとに `sum by (...)` で見る
-- **相関**：同じキー（サービス名や ARN）でメトリクス・ログ・トレースを結び付ける
-- **アラートとダッシュボードの共通化**：インスタンスが入れ替わっても、属性で対象を指定しておけばそのまま使える
-- **コストと責任の切り分け**：コストセンターや担当チームの属性で、使用量や障害の持ち主をたどる
+- 絞り込みと集計：本番だけ、チームごと、サービスごとに `sum by (...)` で見る
+- 相関：同じキー（サービス名や ARN）でメトリクス・ログ・トレースを結び付ける
+- アラートとダッシュボードの共通化：インスタンスが入れ替わっても、属性で対象を指定しておけばそのまま使える
+- コストと責任の切り分け：コストセンターや担当チームの属性で、使用量や障害の持ち主をたどる
 
 逆に言えば、目的のない属性はデータ量（＝取り込み料金）とカーディナリティを増やすだけです。「どの単位で絞り込みたいか」「何と結び付けたいか」を先に決めてから付けるのがよいと思います。
 
-## AWS 上でどこで付けるか（4 つの場所）
+## AWS 上でどこで付けるか
 
 AWS で OTel を扱う場合、上の 3 か所に AWS 固有の仕組みが加わって、実際には次の 4 つの場所で考えるとわかりやすくなります。
 
@@ -77,7 +78,7 @@ CloudWatch の OTLP エンドポイント（`https://monitoring.<region>.amazona
 
 ### 2. CloudWatch pipelines で取り込み時に付ける（2026/6〜）
 
-CloudWatch pipelines は、OTLP で取り込む OTel メトリクスを、保存する前に加工できる仕組みです。アプリや Collector を変えずに、次のことができます。
+CloudWatch pipelines は OTLP で取り込む OTel メトリクスを、保存する前に加工できる仕組みです。アプリや Collector を変えずに、次のことができます。
 
 - `add_attributes`：チームやコストセンター、環境などを足す
 - `delete_attributes`：使わない高カーディナリティのラベルを消す
@@ -119,7 +120,7 @@ aws observabilityadmin start-telemetry-enrichment
 - 有効にすると Resource Explorer のインデックスとマネージドビューが作られます（必要な権限に `resource-explorer-2:CreateIndex` などが含まれます）。
 - タグは Metrics Insights のクエリやアラーム、Logs Insights（`@aws.tag.env` のようなフィールド）で使えるようになります。
 
-この設定は、次の 4 の「タグ付きレベル」の前提にもなっています。
+この設定は次の 4 の「タグ付きレベル」の前提にもなっています。
 
 自前の OTLP メトリクスにもタグが付くかについては、AWS のブログ（Introducing OpenTelemetry and PromQL support in Amazon CloudWatch）に「OTLP エンドポイントから取り込んだメトリクスに AWS のリソース情報が自動で付く」という説明と、EKS の Container Insights の例があります。一方で、CloudWatch のユーザーガイドには自前のメトリクスへの付与条件や料金の扱いがはっきり書かれていませんでした。
 
@@ -150,7 +151,7 @@ sum by ("@aws.tag.Team")(
 )
 ```
 
-## アップデート：基本レベルが無料に（2026/11/27）
+## 基本レベルが無料に
 
 2026 年 11 月 27 日の発表で、この OTel エンリッチメントに 2 つのレベルができ、ARN などだけを付ける「基本」が追加料金なしになりました。
 
@@ -158,6 +159,7 @@ sum by ("@aws.tag.Team")(
 |---|---|---|
 | 基本エンリッチメント | ARN（`cloud.resource_id`）、クラウド、リージョン、アカウント ID、計装スコープ | 追加料金なし |
 | リソースタグエンリッチメント | 基本の内容＋リソースタグ（`@aws.tag.*`） | OTel Vended Metric Enrichment として課金（$0.50/GB）。タグが 1 つ以上付いたデータ点だけが対象で、タグが付かなかったデータ点は無料で通る |
+
 以前は有効にすると、対象のメトリクスすべてのデータ点に取り込み料金がかかっていました。今回のアップデートで、タグが要らなければ無料で AWS のメトリクスを PromQL の世界に持ってこられるようになりました。タグを付ける場合も、名前空間やメトリクス名で対象を絞れます（`IncludeFilters` / `ExcludeFilters`）。
 
 そのほかの要点です。
@@ -229,7 +231,7 @@ EC2（Amazon Linux 2023, t4g.micro）
 最初は t4g.nano（メモリ 512MB）で試しましたが、起動時の `dnf install python3.12` がメモリ不足で強制終了しました。スワップを足しても CPU クレジットの制限で終わらなかったため、t4g.micro（1GB）に変えています。
 :::
 
-ポイントは、自前のメトリクスにも `cloud.resource_id` を Collector で付けておくことです。vended メトリクス側の ARN は `"@resource.cloud.resource_id"`、元のディメンションは `InstanceId` というラベルになります。一方、OTel の EC2 リソース検出は `host.id`（インスタンス ID）や `cloud.region` は付けますが、`cloud.resource_id` は付けません。そのままだとラベル名が合わず、2 つを結び付けられません。
+この構成で大事なのは、自前のメトリクスにも `cloud.resource_id` を Collector で付けておくことです。vended メトリクス側の ARN は `"@resource.cloud.resource_id"`、元のディメンションは `InstanceId` というラベルになります。一方、OTel の EC2 リソース検出は `host.id`（インスタンス ID）や `cloud.region` は付けますが、`cloud.resource_id` は付けません。そのままだとラベル名が合わず、2 つを結び付けられません。
 
 結び付け方は 2 通り考えられます。
 
@@ -386,7 +388,7 @@ CloudWatch の PromQL でもエラーにならず、`"@resource.host.id"` のよ
 | Terraform（`aws_cloudwatch_otel_enrichment`） | タグ付き（有料） | 2026-12-14 時点で、引数にレベルの指定がない（使えるのは `include_filters` / `exclude_filters` など） |
 | コンソール | 選んだほう | 「Basic enrichment」だけをオンにする |
 
-Terraform は、公式ドキュメントの例でもタグ付きレベルとして説明されていて、前提の `aws_observabilityadmin_telemetry_enrichment` も必要です。基本レベルだけを使いたい場合は、いまのところ CloudFormation か CLI で有効にするのが確実です。
+Terraform は公式ドキュメントの例でもタグ付きレベルとして説明されていて、前提の `aws_observabilityadmin_telemetry_enrichment` も必要です。基本レベルだけを使いたい場合は、いまのところ CloudFormation か CLI で有効にするのが確実です。
 
 ### すでに有効なら start は何もしない
 
@@ -405,6 +407,7 @@ aws cloudwatch update-otel-enrichment \
   --no-enable-tag-enrichment \
   --include-filters '[{"Namespace": "AWS/EC2"}]'
 ```
+
 基本レベルに切り替えると、約 6 分で新しいデータにタグのラベルが付かなくなります。タグで絞ったり集計したりしているクエリ、ダッシュボード、アラームは、新しいデータに当たらなくなる点に注意です。
 
 ### PromQL を API から呼ぶと別料金
