@@ -24,7 +24,7 @@ description: |
 1. `AGENTS.md`（原則と公開前チェックリスト）
 2. `.claude/writing/style-rules.md`（具体ルール、優先順位、例外）
 3. `.claude/writing/feedback-log.md`（過去の赤入れ。同じ指摘を繰り返さないため）
-4. `.claude/skills/tone-check.md` の「筆者の文体プロファイル」（筆者の声を壊さないため）
+4. `.claude/skills/tone-check/SKILL.md` の「筆者の文体プロファイル」（筆者の声を壊さないため）
 
 ## 実行手順
 

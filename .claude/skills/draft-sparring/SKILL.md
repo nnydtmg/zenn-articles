@@ -99,7 +99,7 @@ AI には作れないものだけを聞く。一度に全部聞かず、**1 回�
 ## 4. ドラフト
 
 - `articles/<slug>.md` に Zenn のフロントマター付きで書く。**`published: false`** にする
-- 書く前に `AGENTS.md`、`.claude/writing/style-rules.md`、`.claude/skills/tone-check.md` を読む
+- 書く前に `AGENTS.md`、`.claude/writing/style-rules.md`、`.claude/skills/tone-check/SKILL.md` を読む
 - 1 節あたり、次の 3 つのうち最低 2 つを入れる。入れられない節は一般論で埋めず、筆者に素材を聞く
   1. 実際のやり取りや操作（コマンド、設定、画面）
   2. 成果物の実物（コード、出力、スクリーンショットの位置）

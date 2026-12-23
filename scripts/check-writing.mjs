@@ -125,7 +125,7 @@ function checkFile(path) {
       add(no, 1, "info", "emoji-label", raw.trim().slice(0, 20), "見出しや箇条書きの先頭に絵文字がある", "絵文字を外す。注意点は :::message を使う");
     }
 
-    // 引用ブロックは他者の原文なので表現のチェック対象外（style-rules.md / japanese-check.md の方針）
+    // 引用ブロックは他者の原文なので表現のチェック対象外（style-rules.md / japanese-check スキルの方針）
     if (/^\s*>/.test(raw)) {
       flushParagraph();
       return;

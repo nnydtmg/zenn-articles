@@ -9,7 +9,6 @@ description: |
 # トーンチェック スキル
 
 指定された記事ファイルを読み込み、筆者（nnydtmg）の確立した書き方・トーンと照合してズレを指摘する。
-文体プロファイルは `/Users/horio/.claude/projects/-Users-horio-src-github-com-nnydtmg-zenn-articles/memory/writing-style.md` にも保存されている。
 
 ## 筆者の文体プロファイル
 
