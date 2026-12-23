@@ -276,7 +276,7 @@ otelcol-contrib 0.167.0 では、この設定のまま起動してメトリク�
    }
    ```
 
-2. 検証用スタックをデプロイする（CloudFormation テンプレートと Collector の設定は [nnydtmg/zenn-articles の src/otel-enrichment](https://github.com/nnydtmg/zenn-articles/tree/main/src/otel-enrichment) に置いています）
+2. 検証用スタックをデプロイする（CloudFormation テンプレートと Collector の設定は [nnydtmg/otel-enrichment-verify](https://github.com/nnydtmg/otel-enrichment-verify) に置いています）
 3. 10〜15 分ほど待って、Query Studio で確認する
 
 ### 結果
