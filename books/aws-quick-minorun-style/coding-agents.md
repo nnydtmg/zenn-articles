@@ -46,39 +46,26 @@ Claude Code のカードには、`npx @agentclientprotocol/claude-agent-acp@0.10
 
 > coding-demo にある expense.py にテストを追加したいです。まずファイルを読んで、必要なテストケースの計画を立ててください。計画ができたら、Claude Code に作業を渡してください。条件: 作業は coding-demo フォルダーの中だけで行う。標準ライブラリの unittest を使い、test_expense.py を新しく作る。expense.py とほかのファイルは変更しない。最後に python3 -m unittest を実行して、結果を報告する。
 
-AWS Quick はファイルを読み、境界値や空のリストを含むテストの計画を立てました。画面の右に「コーディングエージェント」の欄が開き、計画が Claude Code に送られます。ところが、Claude Code は「エラーが発生したため停止しました」で止まりました。
-
-![コーディングエージェントの欄。計画は送られているが、Claude Code はエラーで停止している](/images/aws-quick-minorun-style/coding-agent-error.png)
-
-送り直しても、オーバーライドパスを設定しても、チャットから頼んだときは同じエラーでした。Kiro に送っても同じです。アプリのログを見ても、原因は分かりませんでした。
-
-このときに動いたのは、先にセッションを始めておく方法です。
-
-1. 「コーディングエージェント」の欄の「＋」から「Claude Code との新しいセッション」を選ぶ
-2. 入力欄に `@ClaudeCode` が入るので、そのまま話しかける
-
-試しに、作業フォルダーとファイル名を聞くだけの依頼を送ると、セッションが始まりました。欄の上に「この Mac・~/Desktop/quick-work/coding-demo」と表示され、指定したフォルダーで動いていることも分かります。
-
-続けて AWS Quick が「テスト追加の依頼を、このセッションに送りますか？」と聞いてきたので、送りました。Claude Code は `test_expense.py` を作り、16件のテストがすべて通ったと報告しました。
+AWS Quick はファイルを読み、境界値や空のリストを含むテストの計画を立てました。この計画を受け取った Claude Code は、`test_expense.py` を作り、16件のテストがすべて通ったと報告しました。
 
 ![Claude Code の報告。16件のテストを実行し、すべて成功している](/images/aws-quick-minorun-style/coding-agent-done.png)
 
-手元でも `python3 -m unittest` を実行し、16件が通ることを確かめました。`expense.py` は変更されていません。`__pycache__` フォルダーはできていました。
+手元でも `python3 -m unittest` を実行し、16件が通ることを確かめました。`expense.py` は変更されていません。
 
-### アプリを更新したら、チャットからも動いた
-後日、アプリを v1.2.5120 に更新してから、チャットでもう一度頼みました。今度は、テストを実行して結果を報告してもらうだけの依頼です。
+### チャットからセッションを始める
+チャットで `@ClaudeCode` を付けて頼むと、画面の右の「コーディングエージェント」の欄に、「新しい Claude Code セッションを開始」という承認の確認が出ます。
 
 > @ClaudeCode ~/Desktop/quick-work/coding-demo で python3 -m unittest を実行して、結果を教えてください。ファイルは変更しないでください。
 
-今度はエラーになりません。「コーディングエージェント」の欄に「新しい Claude Code セッションを開始」という承認の確認が出ました。チャットの側にも「Claude Code が承認を求めています」と表示されます。
-
 ![セッション開始の承認。「拒否」と「一度だけ許可」を選べる](/images/aws-quick-minorun-style/coding-agent-chat-approve.png)
 
-「一度だけ許可」を押すと、Claude Code がテストを実行し、16件すべて成功と報告しました。チャットの側にも、AWS Quick がまとめた結果が返ってきます。手元で確かめると、ファイルは変わっていませんでした。
+「一度だけ許可」を押すと、Claude Code が作業を始めます。結果は、AWS Quick がまとめてチャットにも返します。
 
 ![チャットとコーディングエージェントの欄の両方に、テストの結果が返っている](/images/aws-quick-minorun-style/coding-agent-chat-done.png)
 
-更新前に試すなら、先にセッションを始めておく方法が確実です。更新後は、チャットから `@ClaudeCode` で頼めば、セッションを始める前に承認を求められます。
+:::message
+この方法で動いたのは、アプリを v1.2.5120 に更新した後です。更新前は、チャットから頼むとエラーで止まりました。同じエラーが出たら、アプリを更新するか、「コーディングエージェント」の欄の「＋」から先にセッションを始めてください。
+:::
 
 ## Claude Code と Kiro の違い
 権限の扱いは、エージェントによって違います。
@@ -125,8 +112,10 @@ Claude Code を接続すると、コネクタの一覧に「Quick 外で作成�
 
 オンのとき、AWS Quick から何が見えるかを確かめました。会話の中身は開かず、件数とエージェントの種類だけを聞いています。
 
-最初に「Listing your coding agent sessions」の承認が出ました。説明には、Quick の外で動かした Claude Code、Codex、Copilot、Cursor、Gemini CLI、Kiro のセッションを、一覧にし、読み、続きを進められる、と書かれています。「一度だけ許可」を選ぶと、Claude Code が24件、Kiro が1件、合わせて25件が一覧に出ました。25件は一覧の上限で、それより古いセッションもあるかもしれない、とのことです。Kiro のセッションは読めても、AWS Quick から続きを進めることはできないそうです。
+最初に「Listing your coding agent sessions」の承認が出ました。対象は、Quick の外で動かした Claude Code、Codex、Copilot、Cursor、Gemini CLI、Kiro のセッションです。説明には、セッションの一覧を出し、中身を読み、続きを進められる、と書かれています。
+
+「一度だけ許可」を選ぶと、Claude Code が24件、Kiro が1件、合わせて25件が一覧に出ました。25件は一覧の上限で、それより古いセッションもあるかもしれない、とのことです。Kiro のセッションは読めても、AWS Quick から続きを進めることはできないそうです。
 
 ![Quick の外で始めたセッションの件数。マシン名は黒塗りにしている](/images/aws-quick-minorun-style/coding-agent-external.png)
 
-手元で Claude Code を仕事に使っていると、その会話がすべて AWS Quick から読める状態になります。読ませたくない会話があるなら、このコネクタはオフにしておくのが安全です。
+手元で Claude Code を仕事に使っていると、その会話を AWS Quick から読めるようになります。読ませたくない会話があるなら、このコネクタはオフにしておくのが安全です。
