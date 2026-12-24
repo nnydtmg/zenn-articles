@@ -1,0 +1,20 @@
+title: "みのるん式の仕事術を AWS Quick で検証してみた"
+summary: "書籍『［みのるん式］ビジネスパーソンのためのClaude Code仕事術』の流れに沿って、同じ仕事術を AWS Quick のデスクトップアプリで実践できるかを検証した記録です。うまくいったこと、工夫が要ったこと、AWS Quick ならではの機能を、実際の画面とあわせて紹介します。書籍の著者、出版社、AWS とは関係のない、個人による検証です。"
+topics: ["aws", "amazonquick", "生成ai", "aiエージェント", "claudecode"]
+published: false
+price: 0
+chapters:
+  - introduction
+  - basics
+  - setup
+  - ask-anything
+  - practice-documents
+  - semi-automation
+  - practice-expenses
+  - compound-context
+  - practice-project
+  - expand
+  - coding-agents
+  - mobile-and-voice
+  - governance
+  - conclusion
