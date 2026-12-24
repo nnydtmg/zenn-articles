@@ -57,8 +57,8 @@ Claude Code との大きな違いは、文脈の置き場所です。Claude Code
 
 使用量には上限がありますが、具体的な数値は公開されていません（[使用量](https://docs.aws.amazon.com/quick/latest/userguide/standalone-usage.html)）。
 
-アプリの左下にあるプロフィールのメニューには、使用量が「1時間20分 used」のように時間で表示されます。
+アプリの左下にあるプロフィールのメニューには、使用量が「1時間39分 used」のように時間で表示されます。
 
-![プロフィールのメニュー。月間使用量が時間で表示されている](/images/aws-quick-minorun-style/usage-menu.png)
+![プロフィールのメニュー。月間使用量が時間で表示されている。「マイコンテキスト」もここから開く。名前とハイライトは黒塗りにしている](/images/aws-quick-minorun-style/usage-menu.png)
 
 本編では、トークンの消費を意識して使い方を決めます。AWS Quick では、どの作業でどれだけ増えたかまでは分かりませんでした。
