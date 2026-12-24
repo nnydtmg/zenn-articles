@@ -12,7 +12,7 @@ title: "みのるん式と AWS Quick の基礎"
 2. 「人間→AI→人間」の流れで半自動化し、うまくいった手順を残す
 3. 仕事を1つの作業フォルダー（モノレポ）にまとめ、文脈を貯めていく
 
-著者の LT では、この3つに必要なエージェントの機能として、GUI アプリ、自動承認モード、Markdown に学びを追記できることが挙げられています。この本でも、この3つを確認の軸にします。
+本編の著者の LT では、この3つに必要なエージェントの機能として、GUI アプリ、自動承認モード、Markdown に学びを追記できることが挙げられています。この本でも、この3つを確認の軸にします。
 
 ## AWS Quick とは
 [AWS Quick](https://aws.amazon.com/quick/) は、チャットで仕事を頼める AWS の AI アシスタントです。Web、デスクトップアプリ、モバイルアプリから使えます。
@@ -26,7 +26,7 @@ Claude Code との大きな違いは、文脈の置き場所です。Claude Code
 | CLAUDE.md、ルール | [Instructions](https://docs.aws.amazon.com/quick/latest/userguide/settings.html)、[メモリー](https://docs.aws.amazon.com/quick/latest/userguide/knowledge-graph.html) | 相談する癖、コンテキストの複利 |
 | スキル | [Skills](https://docs.aws.amazon.com/quick/latest/userguide/working-with-skills.html) | 半自動化のサイクル |
 | コネクタ | [Connectors](https://docs.aws.amazon.com/quick/latest/userguide/integrations-connectors.html)、[ローカル MCP](https://docs.aws.amazon.com/quick/latest/userguide/local-connectors.html) | セットアップ |
-| パーミッション | [操作ごとの許可設定](https://docs.aws.amazon.com/quick/latest/userguide/system-tools.html)、[Smart Approvals](https://docs.aws.amazon.com/quick/latest/userguide/managing-smart-approvals.html) | 半自動化のサイクル |
+| パーミッション | [操作ごとの許可設定](https://docs.aws.amazon.com/quick/latest/userguide/system-tools.html)、[スマート承認（Smart Approvals）](https://docs.aws.amazon.com/quick/latest/userguide/managing-smart-approvals.html) | 半自動化のサイクル |
 | 定期実行 | [Routines](https://docs.aws.amazon.com/quick/latest/userguide/working-with-routines.html) | コンテキストの複利 |
 | モノレポ | 作業フォルダー、[Spaces](https://docs.aws.amazon.com/quick/latest/userguide/working-with-spaces.html) | コンテキストの複利 |
 | サブエージェント | [Agents](https://docs.aws.amazon.com/quick/latest/userguide/custom-agents.html) | 拡張 |
@@ -55,10 +55,10 @@ Claude Code との大きな違いは、文脈の置き場所です。Claude Code
 
 個人でみのるん式を続けるなら、ブラウザー拡張も使える Plus が目安になると思います。
 
-使用量には上限がありますが、具体的な数値は公開されていません（[使用量](https://docs.aws.amazon.com/quick/latest/userguide/standalone-usage.html)）。アプリでは、設定のプロフィール画面に月間使用量が割合で表示されます。
+使用量には上限がありますが、具体的な数値は公開されていません（[使用量](https://docs.aws.amazon.com/quick/latest/userguide/standalone-usage.html)）。
 
-本編では、トークンの消費を意識して使い方を決めます。AWS Quick でも、何に使用量がかかるかは気にしておきたいところです。検証の途中でアプリを更新したあとは、左下のプロフィールのメニューに「1時間20分 used」のように、時間で表示されるようになりました。
+アプリの左下にあるプロフィールのメニューには、使用量が「1時間20分 used」のように時間で表示されます。
 
 ![プロフィールのメニュー。月間使用量が時間で表示されている](/images/aws-quick-minorun-style/usage-menu.png)
 
-ナレッジグラフの設定には、月間の利用枠に対する割合も出ていました。この時点で13%を使っていて、25%に達するとナレッジグラフへの取り込みを一時停止する設定になっています。調べものやスライド作成、コーディングエージェントへの依頼を一晩でまとめて試した後の数字です。どの作業でどれだけ増えたかまでは分かりませんでした。
+本編では、トークンの消費を意識して使い方を決めます。AWS Quick では、どの作業でどれだけ増えたかまでは分かりませんでした。
