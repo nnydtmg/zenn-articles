@@ -21,8 +21,10 @@ AWS Quick は、下調べ、検証、下書き、推敲の工程ごとに、任�
 
 詳細を開くと、「伝えられた」という属性、信頼度、もとになった発言が表示されます。AWS Quick の記憶は、自分が伝えた Told と、AWS Quick が推測した Learned に分かれています（[メモリー](https://docs.aws.amazon.com/quick/latest/userguide/knowledge-graph.html)）。何を根拠に覚えたのかを後から確認でき、間違っていれば直せます。
 
-### 記憶はエージェント間で分かれているか
-ドキュメントには、「エージェントごとに記憶を持ち、Quick と専用のエージェントは別々に学習する」という説明があります（[How memories work](https://docs.aws.amazon.com/quick/latest/userguide/knowledge-graph.html#chat-memory)）。役割ごとにエージェントを分けるなら、記憶も混ざらないほうが安心です。そこで12月24日に、実際に分かれているかを確かめました。
+### Quick に話した個人の記憶は、ほかのエージェントにも伝わる
+先に結論を書くと、**Quick に話した自分の情報の一部は、専用のエージェントを新しく作っても引き継がれます。** エージェントを分けても、個人の記憶は完全には切り離せませんでした。
+
+ドキュメントには、「エージェントごとに記憶を持ち、Quick と専用のエージェントは別々に学習する」という説明があります（[How memories work](https://docs.aws.amazon.com/quick/latest/userguide/knowledge-graph.html#chat-memory)）。私も、役割ごとにエージェントを分けるなら、記憶は共有されないほうがよいと考えています。そこで12月24日に、実際に分かれているかを確かめました。
 
 使ったのは次の3つです。「記事の下調べ」の作り方は「拡張」の章で紹介します。
 
