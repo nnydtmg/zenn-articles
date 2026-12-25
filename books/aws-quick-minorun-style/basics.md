@@ -17,7 +17,7 @@ title: "みのるん式と AWS Quick の基礎"
 ## AWS Quick とは
 [AWS Quick](https://aws.amazon.com/quick/) は、チャットで仕事を頼める AWS の AI アシスタントです。Web、デスクトップアプリ、モバイルアプリから使えます。
 
-Claude Code との大きな違いは、文脈の置き場所です。Claude Code は、作業フォルダーの CLAUDE.md などのファイルを読んで動きます。AWS Quick は、記憶やナレッジグラフ、指示をクラウド側に持ちます。デスクトップアプリは、そこにローカルフォルダー、ブラウザー操作、ローカル MCP を足します（[What is AWS Quick on desktop?](https://docs.aws.amazon.com/quick/latest/userguide/what-is-desktop.html)）。
+Claude Code との大きな違いは、文脈の置き場所です。Claude Code は、作業フォルダーの CLAUDE.md などのファイルを読んで動きます。AWS Quick は、記憶やナレッジグラフ、指示をクラウド側に持ちます。デスクトップアプリでは、そこにローカルフォルダー、ブラウザー操作、ローカル MCP が追加されます（[What is AWS Quick on desktop?](https://docs.aws.amazon.com/quick/latest/userguide/what-is-desktop.html)）。
 
 本編に出てくる仕組みと、AWS Quick の機能の対応は次のとおりです。
 
@@ -35,7 +35,7 @@ Claude Code との大きな違いは、文脈の置き場所です。Claude Code
 ## 最初に押さえておくセキュリティ
 本編は第2章で、最初に押さえるセキュリティの基本を説明します。AWS Quick では、次の3点を最初に決めておくのがよさそうです。詳しくは、それぞれの章に書きました。
 
-- AWS Quick に渡すフォルダーは、作業用の1つだけにする（セットアップ）
+- AWS Quick に渡すフォルダーは、最初は作業用の1つだけにする（セットアップ）
 - 書き込みや送信のような、やり直せない操作は承認を必須にしておく（半自動化のサイクル）
 - メールやファイルの中の指示に従わせない、見せたくない情報はつながない（ガバナンスとセキュリティ）
 

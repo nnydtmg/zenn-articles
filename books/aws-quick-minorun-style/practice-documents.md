@@ -70,8 +70,8 @@ AWS Quick は、確かめたいことも添えていました。たとえば、�
 
 人間が引き継ぐ前提で作ってくれるので、どこから手を付ければよいかで迷いません。
 
-## AWS Quick ならでは: Office ファイルを直接作れる
-本編では、Claude Code に構成をファイルで作らせ、スライドに仕上げるのは人間です。AWS Quick は、会話から Word、Excel、PowerPoint のファイルを直接作れます（[料金ページ](https://aws.amazon.com/quick/pricing/)）。今回も、骨組みを PowerPoint の形で受け取れました。
+## Office ファイルをアプリの中で作って確かめる
+本編では、Claude Code に構成をファイルで作らせ、スライドに仕上げるのは人間です。AWS Quick では、会話から [Word、Excel、PowerPoint のファイルを作れます](https://docs.aws.amazon.com/quick/latest/userguide/document-and-visual-creation.html)。Office ファイルの作成は、Claude や Codex でもできます。今回よかったのは、スキルなどを追加で用意しなくても、構成の相談から骨組みの作成、プレビューでの確認まで、1つのアプリで進められたことです。
 
 ただし、プレビューの見た目は元のファイルと違うことがあります。AWS Quick によると、描画の環境に日本語のフォントがなく、代わりのフォントで表示されるそうです。見た目の最終確認は、手元の PowerPoint で行う必要があります。
 
