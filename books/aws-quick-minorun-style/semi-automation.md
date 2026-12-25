@@ -19,7 +19,15 @@ AWS Quick は公式ドキュメントを読み、出典付きのメモを作業�
 
 ![スキルの案。保存、編集、作り直しを選べる](/images/aws-quick-minorun-style/skill-save.png)
 
-保存や公開のたびに、どうするかを聞かれます。スキルには下書きと公開版があり、公開しても、共有するまで使えるのは自分だけです。
+保存や公開のたびに、どうするかを聞かれます。スキルには、下書きと公開版があります。違いは次のとおりです（[Draft and published versions](https://docs.aws.amazon.com/quick/latest/userguide/working-with-skills.html#skill-draft-published)）。
+
+| | 下書き | 公開版 |
+|---|---|---|
+| 役割 | 編集するための版。変更はここに保存される | AWS Quick がスキルを動かすときに使う版 |
+| 変更の反映 | 公開するまで、スキルの動きは変わらない | 公開すると、下書きの内容に置き換わる |
+| 共有 | できない | できる。共有した相手にも、公開し直した内容が反映される |
+
+公開と共有は別の操作です。公開しても、共有するまで使えるのは自分だけです。
 
 ## 「学習しといて」で改善する
 本編で紹介されている「学習しといて」も試しました。
@@ -53,7 +61,7 @@ Claude Code でファイルを書き換える場合に比べると、確認の�
 ## 事故を防ぐガードレール
 みのるん式では、やり直せる作業は AI に任せ、送信や削除のようにやり直せない操作は人間が確定します。
 
-### AWS Quick ならでは: スマート承認
+### スマート承認
 AWS Quick で近い役割をするのが[スマート承認（Smart Approvals）](https://docs.aws.amazon.com/quick/latest/userguide/managing-smart-approvals.html)です。チャットの「+」メニューから切り替えられます。
 
 ![チャットの「+」メニュー。スマート承認がオンになっている](/images/aws-quick-minorun-style/smart-approvals-toggle.png)
