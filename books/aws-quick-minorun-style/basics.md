@@ -23,20 +23,20 @@ Claude Code との大きな違いは、文脈の置き場所です。Claude Code
 
 | みのるん式（Claude Code） | AWS Quick | この本の章 |
 |---|---|---|
-| CLAUDE.md、ルール | [Instructions](https://docs.aws.amazon.com/quick/latest/userguide/settings.html)、[メモリー](https://docs.aws.amazon.com/quick/latest/userguide/knowledge-graph.html) | 相談する癖、コンテキストの複利 |
-| スキル | [Skills](https://docs.aws.amazon.com/quick/latest/userguide/working-with-skills.html) | 半自動化のサイクル |
-| コネクタ | [Connectors](https://docs.aws.amazon.com/quick/latest/userguide/integrations-connectors.html)、[ローカル MCP](https://docs.aws.amazon.com/quick/latest/userguide/local-connectors.html) | セットアップ |
-| パーミッション | [操作ごとの許可設定](https://docs.aws.amazon.com/quick/latest/userguide/system-tools.html)、[スマート承認（Smart Approvals）](https://docs.aws.amazon.com/quick/latest/userguide/managing-smart-approvals.html) | 半自動化のサイクル |
-| 定期実行 | [Routines](https://docs.aws.amazon.com/quick/latest/userguide/working-with-routines.html) | コンテキストの複利 |
-| モノレポ | 作業フォルダー、[Spaces](https://docs.aws.amazon.com/quick/latest/userguide/working-with-spaces.html) | コンテキストの複利 |
-| サブエージェント | [Agents](https://docs.aws.amazon.com/quick/latest/userguide/custom-agents.html) | 拡張 |
+| CLAUDE.md、ルール | [Instructions](https://docs.aws.amazon.com/quick/latest/userguide/settings.html)、[メモリー](https://docs.aws.amazon.com/quick/latest/userguide/knowledge-graph.html) | 何でも相談する癖をつける、「コンテキストの複利」を生かす |
+| スキル | [Skills](https://docs.aws.amazon.com/quick/latest/userguide/working-with-skills.html) | 「半自動化」のサイクルをつくる |
+| コネクタ | [Connectors](https://docs.aws.amazon.com/quick/latest/userguide/integrations-connectors.html)、[ローカル MCP](https://docs.aws.amazon.com/quick/latest/userguide/local-connectors.html) | セットアップと基本操作 |
+| パーミッション | [操作ごとの許可設定](https://docs.aws.amazon.com/quick/latest/userguide/system-tools.html)、[スマート承認（Smart Approvals）](https://docs.aws.amazon.com/quick/latest/userguide/managing-smart-approvals.html) | 「半自動化」のサイクルをつくる |
+| 定期実行 | [Routines](https://docs.aws.amazon.com/quick/latest/userguide/working-with-routines.html) | 「コンテキストの複利」を生かす |
+| モノレポ | 作業フォルダー、[Spaces](https://docs.aws.amazon.com/quick/latest/userguide/working-with-spaces.html) | 「コンテキストの複利」を生かす |
+| サブエージェント | [Agents](https://docs.aws.amazon.com/quick/latest/userguide/custom-agents.html) | 育てた仕事場を広げる |
 | Claude Code 本体 | コーディングエージェント（Claude Code、Kiro などを呼び出す） | コーディングエージェントにつなぐ |
 
 ## 最初に押さえておくセキュリティ
 本編は第2章で、最初に押さえるセキュリティの基本を説明します。AWS Quick では、次の3点を最初に決めておくのがよさそうです。詳しくは、それぞれの章に書きました。
 
-- AWS Quick に渡すフォルダーは、最初は作業用の1つだけにする（セットアップ）
-- 書き込みや送信のような、やり直せない操作は承認を必須にしておく（半自動化のサイクル）
+- AWS Quick に渡すフォルダーは、最初は作業用の1つだけにする（セットアップと基本操作）
+- 書き込みや送信のような、やり直せない操作は承認を必須にしておく（「半自動化」のサイクルをつくる）
 - メールやファイルの中の指示に従わせない、見せたくない情報はつながない（ガバナンスとセキュリティ）
 
 ## 料金プラン
