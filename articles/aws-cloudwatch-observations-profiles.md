@@ -18,7 +18,7 @@ CloudWatch Omni には異常を自動で見つけてまとめる **Observations*
 
 - 同じ「遅い処理」を、プロファイラありとなしで 1 回ずつ起こしたとき、Observations が原因の関数名まで出すか
 
-最初の 1 回では observation どころか anomaly も出なかったので、遅延の入れ方を変えて 1 週間試しました。それでも遅延の間に observation は出ず、関数名が出るかは確かめられませんでした。observation が出なかった原因は「うまくいかなかった原因の推定」の節で推定しています。
+最初の 1 回では observation どころか anomaly も出なかったので、遅延の入れ方を変えて 1 週間試しました。それでも遅延の間に observation は出ませんでした。そこで遅延にエラーを重ね、さらにサービスを 2 つにして試すと、4 回とも observation が出ました。ただし、プロファイラを動かしていた 2 回でも、原因の関数名は出ていません。
 
 ## CloudWatch Observations とは
 
@@ -39,7 +39,7 @@ Observations は CloudWatch に送っているテレメトリを継続的に分�
 
 前回の検証キット（[nnydtmg/cloudwatch-profiles-verify](https://github.com/nnydtmg/cloudwatch-profiles-verify)）を使います。EC2 1 台で Java のサンプルアプリを動かし、負荷スクリプトが常にリクエストを送っています。`./mode.sh java slow` に切り替えると、`/api/report` が遅い実装に変わります。遅い実装の関数は 1 行ごとに `Pattern.compile` する `sumOrdersSlow` と、String の `+` 連結を繰り返す `buildCsvSlow` です。
 
-今回はこのアプリから、トレースとメトリクスも CloudWatch に送ります。Observations が anomaly を見つける材料にするためです。ログは送りません。
+今回はこのアプリから、トレースとメトリクスも CloudWatch に送ります。Observations が anomaly を見つける材料にするためです。1 週間の検証では、ログは送っていません。
 
 比べる条件は次のとおりです。
 
@@ -210,7 +210,7 @@ Observations が使う材料は Omni に届いていると判断して、この�
 
 ## 結果
 
-検証期間は 2026 年 12 月 15 日から 23 日です。時刻は UTC で書きます。CLI の出力は日本時間（+09:00）で返ってきたので、引用ではそのままにしています。
+この節の検証期間は 2026 年 12 月 15 日から 23 日です。そのあとの検証は「エラーを重ねた追加検証」の節に書きます。時刻は UTC で書きます。CLI の出力は日本時間（+09:00）で返ってきたので、引用ではそのままにしています。
 
 ### 最初の slow 60 分
 
@@ -330,7 +330,7 @@ Omni の出力にはプロファイラの有無による差がありませんで
 
 ## うまくいかなかった原因の推定
 
-この記事の問い（プロファイルがあると Observations が関数名まで指すか）には、答えが出ませんでした。遅い関数が動いている間に observation が 1 回も出なかったためです。うまくいかなかった部分を 3 つに分けて、観測したことと推定を書きます。推定はドキュメントに根拠がなく、確かめていません。
+1 週間の検証では、この記事の問い（プロファイルがあると Observations が関数名まで指すか）に答えが出ませんでした。遅い関数が動いている間に observation が 1 回も出なかったためです。うまくいかなかった部分を 3 つに分けて、観測したことと推定を書きます。推定はこの時点のもので、ドキュメントに根拠はありません。observation にまとまる条件の推定は、次の節の追加検証の結果と合いませんでした。
 
 ### 遅延を入れても anomaly が出なかった回
 
@@ -360,21 +360,93 @@ Omni の出力にはプロファイラの有無による差がありませんで
 
 直接の理由は、遅い関数が動いている間に observation が出なかったことです。出た 1 件は速い実装のときのものなので、関数名が出ないのは当然です。
 
-そのため、observation が出ればプロファイルから関数名を指すのかは確かめられていません。関数名がどの段階で出るのかも確認できていません。observation の要約や推論に出るのか、「Investigate」で始める調査の中で出るのかは、ドキュメントからは読み取れませんでした。
+そのため、observation が出ればプロファイルから関数名を指すのかは、1 週間の検証では確かめられませんでした。関数名がどの段階で出るのかも確認できていません。observation の要約や推論に出るのか、「Investigate」で始める調査の中で出るのかは、ドキュメントからは読み取れませんでした。
 
-### 次に試すなら
+## エラーを重ねた追加検証
 
-推定が正しければ、次のように組み直すと observation が出やすくなるはずです（試していません）。
+### 追加した条件
 
-- 遅い処理を、応答時間と一緒に CPU などのメトリクスも大きく動く形にする（CPU 上限をかけず、1 リクエストで使う CPU を増やす）
-- 呼び出し元のサービスを足して、2 つのサービスのつながりの上で遅延を起こす
-- 遅い実装への切り替えを、デプロイなど Omni から見える変更として行う
+遅延だけでは observation にまとまらなかったので、同じ時間にずれるシグナルを増やし、サービスのつながりも足しました。12 月 24 日から 26 日（UTC）に、次の 2 つをプロファイラありとなしで 1 回ずつ、60 分ずつ行っています。
+
+| パターン | やること | 確かめること |
+| --- | --- | --- |
+| V1 | P1（slow と CPU 上限 10%）に、`/api/report` の 20% を 500 にするエラーを重ねる | 遅延、エラー率、エラーのログが同時にずれれば出るか |
+| V2 | Java アプリを呼び出すサービス `profiles-demo-gateway` を足し、24 時間以上たってから V1 と同じことをする | 呼び出し元にもずれが出れば、2 つのサービスがまとまるか |
+
+P1 との違いは、エラーとログです。エラーを返すときに SEVERE のログを出し、Java アプリのログも CloudWatch に送るようにしました。gateway は `GET /api/checkout` を受けて Java アプリの `/api/report` を呼び、エラーが返ると 502 を返します。
+
+### 追加検証の結果
+
+4 回とも、severity が MEDIUM の observation が出ました。
+
+| パターン | プロファイラ | 入れた時刻 | observation が出るまで | サービス | まとめられた anomaly | 関数名 |
+| --- | --- | --- | --- | --- | --- | --- |
+| V1 | あり | 12/24 13:07〜14:07 | 22 分 | java | 5 件（エラー率、遅延、CPU、メモリ、ログの処理数） | なし |
+| V1 | なし | 12/24 22:07〜23:07 | 22 分 | java | 4 件（エラー率、遅延、CPU、ログの処理数） | なし |
+| V2 | あり | 12/26 04:07〜05:07 | 6 分 | java、gateway | 11 件（2 つのサービスのエラー率と遅延、gateway のテレメトリの送信量など） | なし |
+| V2 | なし | 12/26 13:07〜14:07 | 7 分 | java、gateway | 6 件（2 つのサービスのエラー率と遅延） | なし |
+
+V1（プロファイラあり）の observation は Medium なので、ACTIVE の間は既定のフィルターでも一覧に出ます。次の画面は INACTIVE になったあとのもので、下の Low の 1 件は、負荷を増やしたときのものです。
+
+![Observations 一覧。Medium の 1 件と、12 月 19 日の Low の 1 件が並ぶ](/images/aws-cloudwatch-observations-profiles/13_v1_observations_list.jpg)
+*V1（プロファイラあり）のあとの Observations 一覧*
+
+詳細には、CPU とメモリ、エラー率と遅延、ログの処理数の順に推論が並びました。最後の行は、CPU やメモリの上昇とエラーのつながりは時間の一致だけが根拠で、原因のコードパスは確認できていないという内容です。
+
+![V1（プロファイラあり）の observation の詳細。影響を受けたサービスは profiles-demo-java](/images/aws-cloudwatch-observations-profiles/14_v1_observation_detail.jpg)
+*V1（プロファイラあり）の observation の詳細*
+
+![エラー率と遅延のグラフ。エラーを入れた時間が赤い区間](/images/aws-cloudwatch-observations-profiles/15_v1_errors_latency.jpg)
+*V1（プロファイラあり）のエラー率と遅延の anomaly*
+
+![CPU とメモリのグラフ。エラーを入れた時間に両方とも上がっている](/images/aws-cloudwatch-observations-profiles/16_v1_cpu_memory.jpg)
+*V1（プロファイラあり）の CPU とメモリの anomaly*
+
+プロファイラなしでも、メモリの anomaly がないことを除けば、ほぼ同じ内容でした。
+
+![V1（プロファイラなし）の observation の詳細](/images/aws-cloudwatch-observations-profiles/17_v1_no_profiler_detail.jpg)
+*V1（プロファイラなし）の observation の詳細*
+
+V2 では、2 つのサービスの anomaly が 1 件の observation にまとまりました。Affected resources には、gateway から Java アプリへの矢印が出ています。タイトルは次のとおりで、Java アプリが原因、gateway が影響を受けた側と読めます。
+
+```
+Slow and Failing Java Backend Report Endpoint Causing Gateway Checkout Errors and Latency
+```
+
+![V2（プロファイラあり）の observation の詳細。profiles-demo-gateway から profiles-demo-java への矢印が出ている](/images/aws-cloudwatch-observations-profiles/19_v2_two_services.jpg)
+*V2（プロファイラあり）の observation の詳細*
+
+推論に書かれた根拠は 2 回で違いました。プロファイラありの回は「Java アプリが先に遅くなった」という順序です。プロファイラなしの回は 2 つのサービスの異常が同時に始まったとされ、向きの根拠は呼び出しの関係でした。どちらも、Java アプリの中の原因は確認できていないとしています。
+
+### プロファイルと関数名
+
+プロファイラを動かしていた V1 と V2 の 2 回とも、observation に `sumOrdersSlow` と `buildCsvSlow` は出ませんでした。API の出力と詳細画面の両方で確かめています。プロファイラなしの回と比べても、observation が出たかどうかは同じで、出るまでの時間の差も 1 分以内です。まとめられた anomaly の件数は違いますが、関数やプロファイルを示すものはありませんでした。今回の条件では、プロファイルを送っていることによる違いは observation から読み取れませんでした。
+
+### まとまる条件の見直し
+
+前の節では、critical の anomaly があり、CPU などの原因側のメトリクスも動いたときに observation になると推定しました。この推定は V1 と V2 の結果に合いません。
+
+- V1（プロファイラあり）の anomaly は high と medium だけで、critical はありませんでした
+- V2（プロファイラなし）の anomaly 6 件はすべて `traces` で、メトリクスの anomaly はありませんでした
+
+4 回に共通していたのは、遅延に加えて `/api/report` のエラー率の anomaly（high）が出たことです。遅延だけの回との違いから、エラー率のずれが observation にまとまるきっかけになったとみています。ただし、エラーとログは同時に足したので、どちらの影響かは分けて確かめていません。同じ CPU 上限 10% の P1 では出なかった CPU の anomaly が V1 では出ていて、その理由も分かっていません。
+
+出るまでの時間は、V1 の 22 分に対して V2 では 6〜7 分でした。サービスのつながりが加わったためかもしれませんが、gateway を足すと Java アプリへのリクエストも増えます。`/api/report` は 3 分間で約 250〜270 回から約 780〜1,050 回になっていて、どちらの理由で早くなったかは区別できません。
+
+### observation の状態の変化
+
+エラーと遅延を止めてから INACTIVE になるまでは、3 回が約 1 時間 10 分、V1（プロファイラなし）だけが約 2 時間 10 分でした。
+
+V1（プロファイラなし）の observation は、INACTIVE になったあと、エラーも遅延も入れていないのに、また ACTIVE になりました。V2 の準備で gateway を起動し、プロファイラをオンに戻した約 30 分後です。新しい observation は作られず、同じ observation のタイトルと anomaly が、span の処理数とキューの増加を含む内容に変わっています。INACTIVE に戻ったのは、gateway の起動から約 6 時間 20 分後です。
+
+![gateway の起動後に ACTIVE に戻った observation の詳細](/images/aws-cloudwatch-observations-profiles/18_gateway_started_detail.jpg)
+*gateway の起動後に ACTIVE に戻った observation の詳細*
 
 ## 検証の限界
 
-- パターンごとに 1 回ずつ（P1 は 2 回）の結果です。順番（あり → なし）の影響もありえます
+- パターンごとに、プロファイラありとなしで 1 回ずつ（P1 は 2 回ずつ）の結果です。順番（あり → なし）の影響もありえます
 - `./profiler.sh off` で Java アプリを再起動するので、プロファイラなしの回の前に数時間空けて、再起動による変化と混ざらないようにしています
-- サービスは 1 つだけで、ログ、変更イベント、ほかのサービスとのつながりはありません。observation のまとめ方の推定はこの条件の下での観測からの推測です
+- 遅い実装への切り替えは、デプロイなど Omni から見える変更として行っていません。変更イベントやリポジトリのコードをつないだときに関数名が出るかは確かめていません
 - 「Investigate」の調査は試していません
 - Observations はプレビューです。出力の形や判断は変わる可能性があります
 
@@ -389,10 +461,12 @@ Omni のドメインとスペース、IAM ロール、AWS Config のサービス
 
 ## まとめ
 
-- 2026 年 12 月 16〜22 日に、遅い処理を 11 回入れました（最初の 1 回と、追加の 10 回）。遅延の間に observation は 1 回も出ず、プロファイルがあると Observations が関数名まで指すかは確かめられませんでした
-- anomaly は、p99 が上限の 40 倍以上になった 6 回だけ出ました。どれも `latency_spike`（medium）で、observation にはまとまりませんでした。observation にまとまらない anomaly は Omni の画面に出ないので、`aws cloudwatchomni list-anomalies` で時間範囲を指定して見ます
-- observation が出たのは、遅延のない負荷の増加で、CPU、キュー、span 数のメトリクスがまとまった 1 回だけでした。Severity が Low なので、既定のフィルターでは一覧に出ません
-- まとまる条件は critical の anomaly とそれを裏付けるシグナルがそろうことではないかと推定しています。次は遅延と一緒に CPU などのメトリクスも動く形で試したいと思います
+- 2026 年 12 月 16〜22 日に、遅い処理を 11 回入れました（最初の 1 回と、追加の 10 回）。遅延だけ（一部は CPU 上限や負荷の変更も併用）では、その間に observation は 1 回も出ませんでした
+- 12 月 24〜26 日に、P1 の条件へエラー率 20% とエラーのログを重ねると、4 回とも MEDIUM の observation が出ました。呼び出し元のサービスを足した 2 回では、2 つのサービスの異常が 1 件にまとまりました
+- プロファイラがあってもなくても、observation に関数名は出ませんでした。今回の範囲では、Observations でどのサービスのどの操作がおかしいかまで分かり、関数は前回の記事のように Profiles の画面で探すことになります
+- 1 週間の検証で anomaly は、p99 が上限の 40 倍以上になった 6 回だけ出ました。どれも `latency_spike`（medium）で、observation にはまとまりませんでした。observation にまとまらない anomaly は Omni の画面に出ないので、`aws cloudwatchomni list-anomalies` で時間範囲を指定して見ます
+- 1 週間の検証で observation が出たのは、遅延のない負荷の増加で、CPU、キュー、span 数のメトリクスがまとまった 1 回だけでした。Severity が Low なので、既定のフィルターでは一覧に出ません
+- 遅延だけの回との違いから、エラー率のずれが observation にまとまるきっかけになったとみています。遅い実装への切り替えをデプロイなどの変更イベントとして行ったときに、関数名まで出るかはまだ試していません
 
 ## 参考
 
