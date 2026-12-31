@@ -165,8 +165,7 @@ aws cloudwatchomni get-intelligence-configuration --region us-east-1
 
 検証キットは続編用の構成を環境変数で切り替えられるようにしました。何も付けなければ前回の記事と同じ構成です。
 
-<!-- TODO: 記事公開時に付けるタグの URL に差し替える -->
-https://github.com/nnydtmg/cloudwatch-profiles-verify
+https://github.com/nnydtmg/cloudwatch-profiles-verify/tree/observations-article
 
 ```bash
 export STACK=cw-observations-verify OBSERVATIONS=on
@@ -184,6 +183,8 @@ export STACK=cw-observations-verify OBSERVATIONS=on
 ```
 
 1 週間の追加検証では、CPU の上限と負荷の倍率も切り替えました。切り替えはインスタンス上のタイマーで予定どおりに実行しましたが、この仕組みは検証のための一時的なもので、公開するキットには入れていません。
+
+後半の「エラーを重ねた追加検証」（V1、V2）の条件も、`OBSERVATIONS=extended` でデプロイし、`./inject.sh` で手動で切り替えて試せます（手順はキットの `RUNBOOK-observations.md`）。
 
 `./observations.sh` は `ListObservations` と `ListAnomalies` で結果を取り出すスクリプトです。タイトル、要約、推論、anomaly の説明に `sumOrdersSlow` や `buildCsvSlow` が出ているかを表示します。読み取りだけで、AWS の設定は変えません。
 
