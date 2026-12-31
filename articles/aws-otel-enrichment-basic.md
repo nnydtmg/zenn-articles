@@ -435,11 +435,11 @@ aws cloudwatch update-otel-enrichment \
 
 | 付けたいもの | おすすめの場所 | 理由 |
 |---|---|---|
-| サービス名、バージョン、環境 | 1 計装側（`OTEL_RESOURCE_ATTRIBUTES`） | アプリ自身が一番よく知っている |
-| リージョン、アカウント、ホスト、ARN | 1 Collector 側（`resourcedetection` / `transform`） | 全アプリ共通で付けられ、AWS 側のラベルとそろえられる |
-| チーム、コストセンターなど後から決まるもの | 2 CloudWatch pipelines | アプリや Collector を触らずに足せる |
-| AWS リソースのタグ | 3 リソースタグのテレメトリ付与 | タグ運用をそのまま使える（設定自体は無料） |
-| AWS サービスの標準メトリクスを PromQL で | 4 OTel エンリッチメント（基本） | 11/27 から無料。レベルの明示だけは忘れずに |
+| サービス名、バージョン、環境 | 計装側（`OTEL_RESOURCE_ATTRIBUTES`） | アプリ自身が一番よく知っている |
+| リージョン、アカウント、ホスト、ARN | Collector 側（`resourcedetection` / `transform`） | 全アプリ共通で付けられ、AWS 側のラベルとそろえられる |
+| チーム、コストセンターなど後から決まるもの | CloudWatch pipelines | アプリや Collector を触らずに足せる |
+| AWS リソースのタグ | リソースタグのテレメトリ付与 | タグ運用をそのまま使える（設定自体は無料） |
+| AWS サービスの標準メトリクスを PromQL で | OTel エンリッチメント（基本） | 11/27 から無料。レベルの明示だけは忘れずに |
 
 AWS のメトリクスを PromQL で扱いたいだけなら、基本エンリッチメントを `--no-enable-tag-enrichment` 付きで有効にするのが今いちばん手軽です。タグでの集計が必要になったら、フィルタで対象を絞ったうえでタグ付きレベルに上げる、という順番がよさそうです。
 
