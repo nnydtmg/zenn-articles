@@ -107,15 +107,15 @@ Kiro は docstring を書き足し、16件のテストがすべて通ったと�
 
 Claude Code は一度承認すると、最後まで確認なしで進みます。Kiro は書き込みとコマンドのたびに止まり、私が中身を見て決められます。
 
-## Quick の外で始めたセッション
+## AWS Quick の外で始めたセッション
 Claude Code を接続すると、コネクタの一覧に「Quick 外で作成されたセッション」という項目が増え、オンになっていました。ドキュメントによると、AWS Quick の外で始めたコーディングのセッションを、AWS Quick から再開できる機能です。
 
 オンのとき、AWS Quick から何が見えるかを確かめました。会話の中身は開かず、件数とエージェントの種類だけを聞いています。
 
-最初に「Listing your coding agent sessions」の承認が出ました。対象は、Quick の外で動かした Claude Code、Codex、Copilot、Cursor、Gemini CLI、Kiro のセッションです。説明には、セッションの一覧を出し、中身を読み、続きを進められる、と書かれています。
+最初に「Listing your coding agent sessions」の承認が出ました。対象は、AWS Quick の外で動かした Claude Code、Codex、Copilot、Cursor、Gemini CLI、Kiro のセッションです。説明には、セッションの一覧を出し、中身を読み、続きを進められる、と書かれています。
 
 「一度だけ許可」を選ぶと、Claude Code が24件、Kiro が1件、合わせて25件が一覧に出ました。25件は一覧の上限で、それより古いセッションもあるかもしれない、とのことです。Kiro のセッションは読めても、AWS Quick から続きを進めることはできないそうです。
 
-![Quick の外で始めたセッションの件数。マシン名は黒塗りにしている](/images/aws-quick-minorun-style/coding-agent-external.png)
+![AWS Quick の外で始めたセッションの件数。マシン名は黒塗りにしている](/images/aws-quick-minorun-style/coding-agent-external.png)
 
 手元で Claude Code を仕事に使っていると、その会話を AWS Quick から読めるようになります。読ませたくない会話があるなら、このコネクタはオフにしておくのが安全です。
