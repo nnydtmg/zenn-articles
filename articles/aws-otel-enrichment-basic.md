@@ -1,10 +1,14 @@
 ---
-title: "AWS で OpenTelemetry のエンリッチメントをどう扱うか ― 基本エンリッチメントが無料になった今、整理する"
+title: "AWS で OpenTelemetry のエンリッチメントをどう扱うか"
 emoji: "🏷️"
 type: "tech"
 topics: ["aws", "cloudwatch", "opentelemetry", "promql", "observability"]
 published: false
 ---
+
+:::message
+2026 年 11 月 27 日のアップデートで、AWS サービスのメトリクスに ARN などを付ける CloudWatch の「基本エンリッチメント」が追加料金なしになりました（[Amazon CloudWatch announces basic OpenTelemetry enrichment at no additional cost](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-cloudwatch-opentelemetry-enrichment/)）。この記事では、それを踏まえて AWS 上の OTel エンリッチメントを整理します。
+:::
 
 ## はじめに
 
@@ -30,7 +34,7 @@ OTel のテレメトリには、データ点そのものに付く属性（datapo
 | Collector 側 | `resource` / `resourcedetection` / `transform` プロセッサ | ホストやクラウドの情報、全アプリ共通のラベル、名前の正規化 |
 | バックエンド側 | 取り込み時の加工、リソースタグの付与 | アプリや Collector を触らずに後から足したいもの |
 
-たとえば、以前書いた [CloudWatch Profiles の記事](https://zenn.dev/nnydtmg/articles/aws-cloudwatch-profiles)の検証環境では、Java アプリの起動時に `OTEL_RESOURCE_ATTRIBUTES=deployment.environment=advent-calendar` を渡していました。これが「計装側のエンリッチメント」のいちばん素朴な形です。
+たとえば、以前書いた [CloudWatch Profiles の記事](https://zenn.dev/nnydtmg/articles/aws-cloudwatch-profiles)の検証環境では、Java アプリの起動時に `OTEL_RESOURCE_ATTRIBUTES=deployment.environment=advent-calendar` を渡していました。計装側で付ける、いちばん素朴なエンリッチメントです。
 
 ### 何のためにエンリッチメントするのか
 
@@ -78,7 +82,7 @@ CloudWatch の OTLP エンドポイント（`https://monitoring.<region>.amazona
 
 ### 2. CloudWatch pipelines で取り込み時に付ける（2026/6〜）
 
-CloudWatch pipelines は OTLP で取り込む OTel メトリクスを、保存する前に加工できる仕組みです。アプリや Collector を変えずに、次のことができます。
+CloudWatch pipelines は OTLP で取り込む OTel メトリクスを、保存する前に加工できる仕組みです。アプリや Collector を変えずに、次の処理を加えられます。
 
 - `add_attributes`：チームやコストセンター、環境などを足す
 - `delete_attributes`：使わない高カーディナリティのラベルを消す
@@ -104,7 +108,7 @@ pipeline:
 気をつける点が 2 つあります。
 
 - 対象は OTLP エンドポイントで取り込んだメトリクスだけです。`PutMetricData` や EMF で送ったメトリクスは通りません。
-- 消す・書き換える系の処理（`delete_attributes`、`rename_*`、`substitute_attribute_values`、上書きありの `add_attributes`）は、**累積（cumulative）のメトリクスと AWS の vended メトリクスには効きません**。そのまま素通りします。計装スコープ名が `cloudwatch.aws/` で始まるメトリクスは書き換えから保護されています。
+- 消す・書き換える系の処理（`delete_attributes`、`rename_*`、`substitute_attribute_values`、上書きありの `add_attributes`）は、**累積（cumulative）のメトリクスと AWS の vended メトリクスには適用されません**。そのまま素通りします。計装スコープ名が `cloudwatch.aws/` で始まるメトリクスは書き換えから保護されています。
 
 料金は、pipelines での処理そのものには追加料金がかからず、OTel メトリクスの通常の取り込み料金と保存料金だけがかかります（[CloudWatch pipelines の Pricing](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/cloudwatch-pipelines.html)）。ただし、`add_attributes` で足した属性もデータ点のサイズに含まれるので、そのぶん取り込み量は増えます。
 
@@ -116,15 +120,15 @@ pipeline:
 aws observabilityadmin start-telemetry-enrichment
 ```
 
-- 設定そのものは **追加料金なし** と公式ドキュメントに書かれています。
+- 設定そのものは追加料金なしと公式ドキュメントに書かれています。
 - 有効にすると Resource Explorer のインデックスとマネージドビューが作られます（必要な権限に `resource-explorer-2:CreateIndex` などが含まれます）。
 - タグは Metrics Insights のクエリやアラーム、Logs Insights（`@aws.tag.env` のようなフィールド）で使えるようになります。
 
 この設定は次の 4 の「タグ付きレベル」の前提にもなっています。
 
-自前の OTLP メトリクスにもタグが付くかについては、AWS のブログ（Introducing OpenTelemetry and PromQL support in Amazon CloudWatch）に「OTLP エンドポイントから取り込んだメトリクスに AWS のリソース情報が自動で付く」という説明と、EKS の Container Insights の例があります。一方で、CloudWatch のユーザーガイドには自前のメトリクスへの付与条件や料金の扱いがはっきり書かれていませんでした。
+自前の OTLP メトリクスにもタグが付くかについては、AWS のブログ（Introducing OpenTelemetry and PromQL support in Amazon CloudWatch）に「OTLP エンドポイントから取り込んだメトリクスに AWS のリソース情報が自動で付く」という説明と、EKS の Container Insights の例があります。
 
-今回の検証ではこの設定を有効にしていないので、自前のメトリクスにタグが付くかは確かめていません（後述の「試してみた」では、設定なしの状態で `@aws.tag.*` が付かないことだけを確認しています）。
+一方で、CloudWatch のユーザーガイドには自前のメトリクスへの付与条件や料金の扱いがはっきり書かれていませんでした。今回の検証ではこの設定を有効にしていないので、自前のメトリクスにタグが付くかは確かめていません（後述の「試してみた」では、設定なしの状態で `@aws.tag.*` が付かないことだけを確認しています）。
 
 ### 4. AWS の標準メトリクスを OTel にする（OTel エンリッチメント）
 
@@ -168,7 +172,7 @@ sum by ("@aws.tag.Team")(
 - アカウント × リージョン単位の設定です。複数リージョンで使うなら、リージョンごとに有効にします。
 - CloudWatch の OTel メトリクスに対応しているすべてのリージョンで使えます。
 
-### 何が「基本」で、どこからが課金なのか
+### 基本と課金の境目
 
 付くラベルで分けると、境目は「リソースタグ（`@aws.tag.*`）を付けるかどうか」の 1 点です。
 
@@ -231,7 +235,7 @@ EC2（Amazon Linux 2023, t4g.micro）
 最初は t4g.nano（メモリ 512MB）で試しましたが、起動時の `dnf install python3.12` がメモリ不足で強制終了しました。スワップを足しても CPU クレジットの制限で終わらなかったため、t4g.micro（1GB）に変えています。
 :::
 
-この構成で大事なのは、自前のメトリクスにも `cloud.resource_id` を Collector で付けておくことです。vended メトリクス側の ARN は `"@resource.cloud.resource_id"`、元のディメンションは `InstanceId` というラベルになります。一方、OTel の EC2 リソース検出は `host.id`（インスタンス ID）や `cloud.region` は付けますが、`cloud.resource_id` は付けません。そのままだとラベル名が合わず、2 つを結び付けられません。
+この構成では、自前のメトリクスにも `cloud.resource_id` を Collector で付けておきます。vended メトリクス側の ARN は `"@resource.cloud.resource_id"`、元のディメンションは `InstanceId` というラベルになります。一方、OTel の EC2 リソース検出は `host.id`（インスタンス ID）や `cloud.region` は付けますが、`cloud.resource_id` は付けません。そのままだとラベル名が合わず、2 つを結び付けられません。
 
 結び付け方は 2 通り考えられます。
 
@@ -378,7 +382,7 @@ CloudWatch の PromQL でもエラーにならず、`"@resource.host.id"` のよ
 
 ### レベルを指定しないと有料のタグ付きになる
 
-ここがいちばん大事です。公式ドキュメントに「Resource tag enrichment is the default, and it's charged」とはっきり書かれています。
+公式ドキュメントに「Resource tag enrichment is the default, and it's charged」とはっきり書かれています。
 
 | やり方 | 指定しないと | 基本にするには |
 |---|---|---|
@@ -425,7 +429,7 @@ aws cloudwatch update-otel-enrichment \
 
 今回の検証でも、EC2 の `CPUUtilization` に `max` を当てると結果が空になり、`PromQL info: ignored histogram in` という警告が返りました。
 
-## まとめ
+## どこで何を付けるか
 
 どの場所で何を付けるかを表にまとめます。
 
@@ -439,7 +443,9 @@ aws cloudwatch update-otel-enrichment \
 
 AWS のメトリクスを PromQL で扱いたいだけなら、基本エンリッチメントを `--no-enable-tag-enrichment` 付きで有効にするのが今いちばん手軽です。タグでの集計が必要になったら、フィルタで対象を絞ったうえでタグ付きレベルに上げる、という順番がよさそうです。
 
-実際に試してみると、基本エンリッチメントを有効にして 10 分ほどで、EC2 の `CPUUtilization` が ARN 付きの OTel メトリクスとして PromQL から見えるようになりました。Collector で `cloud.resource_id` をそろえておけば、自前のメトリクスとも `on(...)` 1 つで結び付けられます。詰まったのは、メトリクス名を引用符で囲まないとパースエラーになる点と、hostmetrics の CPU 使用率が状態ごとの系列になっている点の 2 つでした。どちらもエンリッチメントそのものではなく PromQL 側の話なので、クエリを書くときに気をつければ済みます。
+実際に試してみると、基本エンリッチメントを有効にして 10 分ほどで、EC2 の `CPUUtilization` が ARN 付きの OTel メトリクスとして PromQL から見えるようになりました。Collector で `cloud.resource_id` をそろえておけば、自前のメトリクスとも `on(...)` 1 つで結び付けられます。
+
+詰まったのは、メトリクス名を引用符で囲まないとパースエラーになる点と、hostmetrics の CPU 使用率が状態ごとの系列になっている点の 2 つでした。どちらもエンリッチメントそのものではなく PromQL 側の話なので、クエリを書くときに気をつければ済みます。
 
 ## 参考
 
