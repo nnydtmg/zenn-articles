@@ -16,19 +16,25 @@ https://zenn.dev/nnydtmg/books/aws-quick-minorun-style
 
 みのるん式の調査をしているときに、プランによって使える機能に差があることが分かりました。そこで、Enterprise プランでは何ができるのかを追加で確認してみようと思いました。
 
+前回の本の「ガバナンスとセキュリティ」の章では、組織向けの管理機能を表で紹介するだけにとどめました。この記事では、Enterprise プランだけで使える機能を中心に、前回の検証で見えた課題と結び付けて解説します。
+
 :::message
 この記事は、AWS の公式ドキュメントと料金ページを2026年12月31日時点で確認した内容です。Enterprise プランでの動作は検証していません。書籍の著者、出版社、AWS とは関係のない、個人による調査です。
 :::
 
 # 前回の検証で残った課題
-前回の検証で、Plus 相当のプランでは次の4点が課題として残りました。
+前回の検証（Plus 相当のプラン）では、次の課題が残りました。右の列は、前回の本で詳しく書いた章です。
 
-1. 毎晩の振り返りのルーチンは、PC とデスクトップアプリが起動していないとスキップされる。スキップされた回は、後から実行されない
-2. 「ファイルを削除」を「常に拒否」にしても、止めているのは AWS Quick の判断で、Python を実行する機能は使える状態のまま。フックのように、操作の前後に自作の処理を差し込む仕組みも見つけられなかった
-3. 指示や記憶は AWS Quick の中にあり、ファイルとして管理できない。ほかの AI エージェントでも使いたい文脈は、意識してファイルに残す必要がある
-4. Free と Plus は使用量の上限が公開されておらず、どれだけ使えるかが分からない
+| 課題 | 前回分かったこと | 前回の本の章 |
+|---|---|---|
+| 毎晩の振り返り | ローカルファイルを使うルーチンは、PC とデスクトップアプリが起動していないとスキップされる。スキップされた回は後から実行されない | 「コンテキストの複利」を生かす |
+| 操作の禁止 | 「ファイルを削除」を「常に拒否」にしても、止めたのは AWS Quick の判断で、Python を実行する機能は使える状態のまま。フックのような仕組みも見つけられなかった | 「半自動化」のサイクルをつくる、ガバナンスとセキュリティ |
+| スマート承認 | Gmail の書き込みを「毎回確認する」にしていても、スマート承認がオンだと自分宛てのメールが確認なしで送信された | 「半自動化」のサイクルをつくる |
+| コーディングエージェント | Claude Code は AWS Quick から権限を絞れず、フルアクセスで動く。AWS Quick の外で始めたセッションも読める | コーディングエージェントにつなぐ |
+| 記憶の範囲 | デフォルトエージェントに話した記憶の一部が、専用のエージェントにも伝わる。ナレッジグラフはすべてのエージェントで共有され、記憶とナレッジグラフは持ち出しにくい | 何でも相談する癖をつける、育てた仕事場を広げる |
+| 使用量 | 上限の数値は公開されておらず、どの作業でどれだけ使ったかも分からない | みのるん式と AWS Quick の基礎 |
 
-本編の第11章では、企業に導入するときの「セキュリティの壁」も扱っています。この記事では、上の4点に企業での導入を加えて、Enterprise プランでどう変わるかを見ていきます。
+本編の第11章では、企業に導入するときの「セキュリティの壁」も扱っています。この記事では、これらの課題に企業での導入を加えて、Enterprise プランでどう変わるかを見ていきます。
 
 # AWS Quick のプランと Enterprise プランの位置づけ
 AWS Quick のアカウントには2種類あります。[aws.com/quick](https://aws.amazon.com/quick/) でメールアドレスや Google アカウントを使って作るアカウントと、AWS マネジメントコンソールから作るアカウントです。前者は Free、Plus、Max の3プラン、後者は Essentials、Professional、Enterprise の3プランです。
@@ -51,22 +57,27 @@ Enterprise プランは月の上限を超えても使い続けられ、超えた
 
 1人で Enterprise プランを使うと、$40と$250で月$290です。Plus の月$20〜25の10倍以上になるので、個人で乗り換える話ではなく、チームや会社でみのるん式を広げるときの選択肢として読んでください。
 
-# Enterprise プランで増える機能
-Plus から Enterprise プランにすると増える機能のうち、みのるん式に関係するものをまとめました。Enterprise プランだけの機能と、AWS マネジメントコンソールから作るアカウントなら Essentials から使える機能が混ざっているので、使えるプランも書いています。
+組織向けのプランで増える機能は、使えるプランによって3つに分かれます。この記事では、次のように区別して書きます。
 
-| 機能 | できること | 使えるプラン |
-|---|---|---|
-| [Quick Automate](https://docs.aws.amazon.com/quick/latest/userguide/using-amazon-quick-automate.html) | 複数のステップの自動化を作る。条件分岐、エラー処理、独自のコード、API の呼び出し、ブラウザーを操作する UI エージェント、人間の承認タスクを組み込める | Enterprise |
-| ダッシュボードとデータセットの作成 | Quick Sight でダッシュボード、分析、データセットを作る。Essentials と Professional は閲覧だけ | Enterprise |
-| 資産の承認と認定 | 公開した資産を承認、認定して、チームが同じものを使うようにする | Enterprise |
-| [ガードレール](https://docs.aws.amazon.com/quick/latest/userguide/managing-guardrails.html) | プロンプトとデータソースのガードレール。Enterprise Guardrails（プレビュー）は、有害な表現、禁止したトピック、禁止語、プロンプト攻撃、29種類の個人情報を入力から検査する | Professional 以上。Enterprise Guardrails はプレビューで、AWS のアカウントチームへの申請が必要 |
-| [Custom permissions](https://docs.aws.amazon.com/quick/latest/userguide/managing-custom-permissions.html) | 管理者が、ユーザー、グループ、ロール、アカウントの単位で機能を禁止する | 組織向け |
-| [ログの送信](https://docs.aws.amazon.com/quick/latest/userguide/monitoring-with-cloudwatch-logs.html) | 会話、フィードバック、エージェント時間、索引の使用量、ナレッジベースの同期のログを、Amazon CloudWatch Logs、Amazon S3、Amazon Data Firehose に送る | 組織向け |
-| [Amazon S3 のナレッジベース](https://docs.aws.amazon.com/quick/latest/userguide/s3-integration.html) | S3 バケットのドキュメントからナレッジベースを作る | 組織向け |
-| [リージョンの選択](https://docs.aws.amazon.com/quick/latest/userguide/regions-and-ip-ranges.html) | 東京リージョンでエージェント機能を使える。推論は東京と大阪のリージョンで処理される | 組織向け |
+- Enterprise プランだけ: Quick Automate、ダッシュボードとデータセットの作成、資産の承認と認定
+- Professional 以上: プロンプトとデータソースのガードレール、グループ単位の権限と上限
+- 組織向けのアカウントならどのプランでも: Custom permissions、ログの送信、Amazon S3 のナレッジベース、リージョンの選択など
+
+# Enterprise プランだけの機能
+料金ページの比較表で、Enterprise プランにだけ印が付いているのは次の3つです。
+
+- Quick Automate による複数ステップの自動化
+- AWS Quick Sight のダッシュボード、レポート、データセットの作成。Essentials と Professional は閲覧だけ
+- 公開した資産の承認と認定
+
+使用量の扱いにも違いがあります。Enterprise プランは、エージェント時間（1人月18時間）と索引ストレージ（1人50 GB）が3プランで一番多くなっています。上限を超えても、Limit Profile なしで使い続けられるのも Enterprise プランだけです。Essentials と Professional は、管理者が Limit Profile で決めた範囲までしか超えられません。
+
+ダッシュボードを作れるのが Enterprise プランだけという点は、前回の課題の使用量と関係します。詳しくは「前回の課題は Enterprise プランでどう変わるか」の節で書きます。資産の承認と認定は、料金表の項目名以外の詳しい説明を、今回は見つけられませんでした。
+
+3つの中で、みのるん式との関係が一番深いのは Quick Automate です。次の章で詳しく紹介します。
 
 # Quick Automate でできること
-Enterprise プランだけの機能のうち、みのるん式との関係が一番深いのが [Quick Automate](https://docs.aws.amazon.com/quick/latest/userguide/using-amazon-quick-automate.html) です。Enterprise プランを契約していないので動かしてはおらず、ここではドキュメントから分かる機能と用途を整理します。
+[Quick Automate](https://docs.aws.amazon.com/quick/latest/userguide/using-amazon-quick-automate.html) は、Enterprise プランを契約していないので動かしていません。ここでは、ドキュメントから分かる機能と用途を整理します。
 
 ## Flows との違い
 Plus でも使える Flows と Quick Automate は、どちらも決まった作業を自動化する機能です。ドキュメントでは、次のように使い分けを説明しています。
@@ -107,26 +118,62 @@ Quick Automate の実行もエージェント時間を消費します。エー�
 
 日々の相談や、うまくいった手順のスキル化は、Plus の機能で足ります。Quick Automate が向いているのは、手順が固まっていて、毎回同じ確認を必ず通したい業務です。
 
-# 残った課題は Enterprise プランでどう変わるか
-ここからは、前回残った課題ごとに、Enterprise プランで使える機能を当てはめてみます。どれもドキュメントから考えた使い方で、動かしてはいません。
+# 組織向けのアカウントで使える管理機能
+ここからの機能は、Enterprise プランだけのものではありません。AWS マネジメントコンソールから作るアカウントなら、Essentials から使えるものがほとんどです。前回の本では表で紹介しただけだったので、前回の課題と結び付けて見ていきます。
+
+## Custom permissions
+[Custom permissions](https://docs.aws.amazon.com/quick/latest/userguide/managing-custom-permissions.html) は、管理者が利用者の使える機能を絞る仕組みです。利用者がもともと持っている機能を減らす仕組みで、権限を足すことはできません。
+
+設定はアカウント、ロール、グループ、ユーザーの単位ででき、より細かい単位の設定が優先されます。親の機能を禁止すると、その下の機能もすべて禁止されます。
+
+前回の課題に関係する項目は、次のとおりです。
+
+| 前回の課題 | 禁止できる項目 |
+|---|---|
+| 操作の禁止 | デスクトップアプリでのコードの実行（Execute code locally） |
+| スマート承認 | スマート承認（[Managing Smart approvals](https://docs.aws.amazon.com/quick/latest/userguide/managing-smart-approvals.html)）。禁止すると、対象の操作は人間の確認に回る |
+| コーディングエージェント | コーディングエージェントの利用（Use coding agents (ACP)） |
+| 記憶の範囲 | デスクトップアプリのナレッジメモリーと、文体のプロフィール（Engram）の作成 |
+| 毎晩の振り返り | ルーチンのトリガー。スケジュール、受信メール、AWS Quick の中の出来事を、それぞれ禁止できる |
+
+スキル、エージェント、アプリの共有も禁止できます。スキルについては、共有の前に承認を必須にする設定もあります。
+
+## 共有の承認
+[承認ワークフロー](https://docs.aws.amazon.com/quick/latest/userguide/managing-approval-workflows.html)を使うと、ナレッジベース、スペース、専用のエージェントを共有するときに、承認者のグループの承認を必須にできます。承認者のグループには、IAM Identity Center などのグループを指定します。
+
+承認が要るのは、人を追加するときと、権限を上げるときです。権限を下げたり外したりするのは、すぐに反映されます。申請すると承認者のグループに閲覧の権限が付き、この権限は自動では外れないので、持ち主が手で外します。
+
+前回の本の「育てた仕事場を広げる」の章で書いたとおり、スキルやエージェントは公開と共有が別の操作です。組織で使うときは、共有の手前にもう1段の確認を置けます。
+
+## ガードレール
+プロンプトとデータソースのガードレールは、Professional 以上で使えます。[Enterprise Guardrails](https://docs.aws.amazon.com/quick/latest/userguide/managing-guardrails.html)（プレビュー）は、有害な表現、禁止したトピック、禁止語、プロンプト攻撃、29種類の個人情報を検査します。検知の記録だけにするか、止めるかを選べます。
+
+ただし、プレビューで検査するのはユーザーの入力だけです。AI が実行する操作を止める仕組みではありません。利用するには、AWS のアカウントチームへの申請が必要です。
+
+## ログと監査
+会話、フィードバック、エージェント時間、索引の使用量、ナレッジベースの同期のログを、自分の AWS アカウントに送れます。送り先は Amazon CloudWatch Logs、Amazon S3、Amazon Data Firehose です（[Monitoring with CloudWatch Logs](https://docs.aws.amazon.com/quick/latest/userguide/monitoring-with-cloudwatch-logs.html)）。
+
+API の呼び出しや一部の操作は、AWS CloudTrail に記録されます。前回の本に書いたとおり、スマート承認が承認した操作も CloudTrail に残ります。また、管理者が会話のログの送信を設定していると、シークレットの会話もログに送られます。ログを送るなら、利用者にもそのことを伝えておく必要があります。
+
+## データの置き場所
+組織向けのアカウントは、リージョンを選べます。東京リージョンでもエージェント機能を使え、推論は東京と大阪のリージョンで処理されます（[Regions and IP ranges](https://docs.aws.amazon.com/quick/latest/userguide/regions-and-ip-ranges.html)）。ただし、Apps in AWS Quick のように、東京リージョンでは使えない機能もあります。
+
+このほか、AWS IAM Identity Center でサインインを一元化できます（[Configuring IAM Identity Center](https://docs.aws.amazon.com/quick/latest/userguide/configuring-iam-identity-center.html)）。[Amazon S3 のバケット](https://docs.aws.amazon.com/quick/latest/userguide/s3-integration.html)からナレッジベースを作ることもできます。
+
+# 前回の課題は Enterprise プランでどう変わるか
+前回の課題ごとに、ここまでの機能を当てはめてみます。どれもドキュメントから考えた使い方で、動かしてはいません。
 
 ## 毎晩の振り返り
-Quick Automate の自動化は、cron 式のスケジュールで起動できます（[Deploying automations](https://docs.aws.amazon.com/quick/latest/userguide/deploying-automations.html)）。個人のチャットではなく組織の自動化として動くので、前回のルーチンのように、PC とデスクトップアプリの起動に左右されないはずです。
+Quick Automate の自動化は、cron 式のスケジュールで起動できます。個人のチャットではなく組織の自動化として動くので、前回のルーチンのように、PC とデスクトップアプリの起動に左右されないはずです。
 
 ただし、前回のルーチンは、デスクトップアプリを通して会話や作業フォルダーを読んでいました。Quick Automate から同じものを読む方法は、ドキュメントでは見つけられませんでした。
 
 読む対象を、ログとして S3 に送った会話にするのが一つの案です。会話のログ（`CHAT_LOGS`）を S3 に送り、Quick Automate が毎晩22時にそれを読んで反映候補をまとめ、人間の承認タスクとして翌朝に回します。S3 の操作は、Quick Automate で使えると書かれています。本編の「設定は直接書き換えず、翌朝に人間が決める」という流れにも合います。
 
-会話のログに本文を含めるかは、送る側の設定で決めます。[AWS のブログの手順](https://aws.amazon.com/blogs/machine-learning/build-an-enterprise-observability-solution-for-amazon-quick/)では、既定では本文を送らず、送るかどうかを途中で聞いています。
+会話のログに本文を含めるかは、送る側の設定で決めます。[AWS のブログの手順](https://aws.amazon.com/blogs/machine-learning/build-an-enterprise-observability-solution-for-amazon-quick/)では、既定では本文を送らず、送るかどうかを途中で聞いています。この組み合わせは、使う機能がドキュメントにあることを確かめただけで、実際に組めるかは試していません。
 
-この組み合わせは、使う機能がドキュメントにあることを確かめただけで、実際に組めるかは試していません。
-
-## 操作を止める仕組み
-前回、「ファイルを削除」を「常に拒否」にしてから Python での削除をうながすと、AWS Quick は断り、フォルダーは消えませんでした。ただし、断ったのは AWS Quick の判断で、Python を実行する機能そのものは使える状態のままでした。
-
-Custom permissions には「Execute code locally」という項目があり、デスクトップアプリでコードを実行する機能そのものを禁止できます。Enterprise プランなら、削除以外の手段でファイルを操作する経路を、AI の判断ではなく設定で塞げそうです。
-
-ほかにも、ブラウザーの自動操作、コーディングエージェント（ACP）、スケジュールで起動するトリガー、スキルの共有などを、機能ごとに禁止できます。スキルの共有には、承認を必須にする設定もあります。
+## 操作の禁止とスマート承認
+前回、Python での削除をうながしても AWS Quick は断りましたが、Python を実行する機能そのものは使える状態でした。Custom permissions でコードの実行を禁止すれば、この経路を AI の判断ではなく設定で塞げそうです。スマート承認も、管理者が禁止すれば、利用者がオンにし忘れていても人間の確認に回せます。
 
 一方で、Custom permissions は機能をまるごと禁止する仕組みで、「このフォルダーの削除だけ禁止する」のような条件は指定できません。ほかに条件付きで止める方法も、今回確認したドキュメントでは見つけられませんでした。フックに近いことをするなら、次の2つの方法が考えられます。
 
@@ -135,29 +182,20 @@ Custom permissions には「Execute code locally」という項目があり、�
 
 サブスクリプションフィルターは、[OpenTelemetry の記事](https://zenn.dev/nnydtmg/articles/aws-otel-2026)の第10章でも扱いました。
 
-Enterprise Guardrails はプレビューで、検査するのはユーザーの入力だけです。AI が実行する操作を止める仕組みではありません。
+## コーディングエージェント
+Claude Code がフルアクセスで動く点は、プランを変えても AWS Quick の側からは絞れません。組織として使わせないなら、Custom permissions でコーディングエージェントの利用ごと禁止します。使わせる場合は、前回と同じく、作業ディレクトリの指定と Claude Code の側の設定で範囲を決めることになります。
 
-## 学んだことの保存先
-前回は、学んだことを作業フォルダーの Markdown に残すように頼みました。Enterprise プランでは、S3 のナレッジベースを使って、Git で管理しているファイルを正本にしたまま AWS Quick に読ませられます。Git のリポジトリから GitHub Actions などで S3 に同期し、そのバケットをナレッジベースにすれば、ほかの AI エージェントと同じファイルを参照できます。
+## 記憶の範囲と保存先
+デフォルトエージェントの記憶が専用のエージェントに伝わる点や、ナレッジグラフがエージェントで共有される点が変わるという記述は、見つけられませんでした。組織として記憶を使わせたくない場合は、Custom permissions でナレッジメモリーを禁止できます。
 
-会話のログを自分の S3 に送れば、AWS Quick との会話も手元に残ります。ただし、AWS Quick の中の記憶と指示を取り出す方法は、Enterprise プランでも見つけられませんでした。
+ほかの AI エージェントでも使いたい文脈は、前回と同じくファイルに残すのが確実です。Enterprise プランでは、Git で管理しているファイルを、GitHub Actions などで S3 に同期できます。そのバケットをナレッジベースにすれば、ファイルを正本にしたまま AWS Quick に読ませられます。
+
+会話のログを自分の S3 に送れば、AWS Quick との会話も手元に残ります。ただし、AWS Quick の中の記憶とナレッジグラフを取り出す方法は、Enterprise プランでも見つけられませんでした。
 
 ## 使用量
-Enterprise プランでは、エージェント時間が1人月18時間と明記され、超えた分の料金も決まっています。前回は Plus 相当で上限が分からなかったので、ここは計画を立てやすくなります。
+Enterprise プランでは、エージェント時間が1人月18時間と明記され、超えた分の料金も決まっています。前回は上限が分からなかったので、ここは計画を立てやすくなります。
 
-エージェント時間のログ（`AGENT_HOURS_LOGS`）には、Flows、Automate、リサーチのどれが何時間使ったかが記録されます。Quick Sight でダッシュボードにすれば、毎晩の振り返りがどれだけ時間を使っているかも見られそうです。ドキュメントの例には、チャットで使った分が出ていませんでした。
-
-## 会社で導入するとき
-本編の第11章の「セキュリティの壁」には、次の機能が関係します。
-
-- 東京リージョンでエージェント機能を使え、推論も東京と大阪のリージョンで処理される
-- AWS IAM Identity Center でサインインを一元化できる（[Configuring IAM Identity Center](https://docs.aws.amazon.com/quick/latest/userguide/configuring-iam-identity-center.html)）
-- API の呼び出しや一部の操作が AWS CloudTrail に記録される
-- 会話のログを自社の AWS アカウントに保存できる
-
-東京リージョンで使えない機能もあります。たとえば、Apps in AWS Quick は米国、アイルランド、シドニーのリージョンだけです（[Limitations of apps in Quick](https://docs.aws.amazon.com/quick/latest/userguide/apps-limitations.html)）。
-
-前回の本にも書いたとおり、管理者が会話のログの送信を設定していると、シークレットの会話もログに送られます。ログを送るなら、利用者にもそのことを伝えておく必要があります。
+エージェント時間のログ（`AGENT_HOURS_LOGS`）には、Flows、Automate、リサーチのどれが何時間使ったかが記録されます。Quick Sight でダッシュボードにすれば、作業ごとの使用量を見られそうです。ダッシュボードを作れるのは Enterprise プランだけです。なお、ドキュメントのログの例には、チャットで使った分が出ていませんでした。
 
 # Plus でも使える Apps in AWS Quick
 Enterprise プランを調べる中で、Plus でも使える機能として [Apps in AWS Quick](https://docs.aws.amazon.com/quick/latest/userguide/using-amazon-quick-apps.html) も気になりました。ここもドキュメントで確認した内容で、まだ試していません。
@@ -205,9 +243,11 @@ Apps in AWS Quick は、作りたいアプリを自然言語で説明すると�
 Plus で試すなら、最初は自分だけが使うアプリにして、公開や共有は中身を確かめてからにするのが安全だと思います。
 
 # まとめ
-前回の課題のうち次の3つは、Enterprise プランで解決の手段がそろいそうです。毎晩の振り返りが PC に左右されること、削除を禁止しても Python を実行する機能が使える状態だったこと、使用量が分からないことです。どれも、AWS アカウントにつながることで使える仕組みです。
+Enterprise プランだけで使えるのは、Quick Automate、ダッシュボードの作成、資産の承認と認定の3つです。前回の課題のうち、毎晩の振り返りが PC に左右されることと、使用量が分からないことは、この3つとログの送信を組み合わせると解決の手段がそろいそうです。
 
-一方で、条件付きで操作を止めるフックと、記憶や指示をファイルとして持ち出す方法は、今回確認したドキュメントでは Enterprise プランでも見つけられませんでした。どちらも、Claude Code ならフックと CLAUDE.md などのファイルで実現できる部分です。
+操作の禁止、スマート承認、コーディングエージェント、記憶については、管理者が Custom permissions で機能ごとに止められます。Custom permissions は、組織向けのアカウントなら Essentials から使えます。
+
+一方で、条件付きで操作を止めるフックと、記憶やナレッジグラフを持ち出す方法は、今回確認したドキュメントでは Enterprise プランでも見つけられませんでした。どちらも、Claude Code ならフックと CLAUDE.md などのファイルで実現できる部分です。
 
 Plus のままでも、Apps in AWS Quick で、振り返りの反映候補や経費の入力内容を扱う小さなアプリは作れそうです。
 
