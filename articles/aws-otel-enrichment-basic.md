@@ -1,5 +1,5 @@
 ---
-title: "AWS で OpenTelemetry のエンリッチメントをどう扱うか ― AWS メトリクスの基本エンリッチメントが無料になった今、整理する"
+title: "AWS で OpenTelemetry のエンリッチメントをどう扱うか ― 基本エンリッチメントが無料になった今、整理する"
 emoji: "🏷️"
 type: "tech"
 topics: ["aws", "cloudwatch", "opentelemetry", "promql", "observability"]
