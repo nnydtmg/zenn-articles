@@ -1,0 +1,68 @@
+# みのるん式の本（books/aws-quick-minorun-style）を 2027-01-01 08:00 JST に公開する、1回だけの予約。
+# Zenn の本には published_at がないため、時刻になったら published を true にして main に push する。
+# GitHub の schedule は遅れることがあるので、7時台から起動して8:00まで待つ。8時台の起動は予備。
+# 取りやめるときは、8:00 より前にこのファイルを main から消す。
+name: Publish Minorun book (2027-01-01 08:00 JST)
+
+on:
+  schedule:
+    # UTC。12/31 22時台 = 1/1 7時台（JST）、12/31 23時台 = 1/1 8時台（JST）
+    - cron: "7,27,47 22,23 31 12 *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-minorun-book
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Wait until 08:00 JST
+        id: wait
+        run: |
+          now=$(date -u +%s)
+          open=$(date -u -d "2026-12-31T22:00:00Z" +%s)
+          target=$(date -u -d "2026-12-31T23:00:00Z" +%s)
+          close=$(date -u -d "2027-01-01T15:00:00Z" +%s)
+          if (( now < open || now >= close )); then
+            echo "公開の時間帯ではないので、何もしません。"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if (( now < target )); then
+            echo "8:00 JST まで $(( target - now )) 秒待ちます。"
+            sleep $(( target - now ))
+          fi
+          echo "go=true" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout main
+        if: steps.wait.outputs.go == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set published to true
+        if: steps.wait.outputs.go == 'true'
+        run: |
+          config=books/aws-quick-minorun-style/config.yaml
+          if grep -qx 'published: true' "$config"; then
+            echo "すでに公開の設定になっています。"
+            exit 0
+          fi
+          sed -i 's/^published: false$/published: true/' "$config"
+          grep -qx 'published: true' "$config"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$config"
+          git commit -m "AWS Quick みのるん式: 本を公開（published: true）"
+          for i in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            git pull --rebase origin main
+          done
+          exit 1
