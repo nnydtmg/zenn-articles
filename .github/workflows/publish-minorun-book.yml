@@ -50,6 +50,11 @@ jobs:
       - name: Set published to true
         if: steps.wait.outputs.go == 'true'
         run: |
+          # 待っている間に予約が取り消されていたら（このファイルが main から消えていたら）公開しない
+          if [[ ! -f .github/workflows/publish-minorun-book.yml ]]; then
+            echo "予約が取り消されているので、何もしません。"
+            exit 0
+          fi
           config=books/aws-quick-minorun-style/config.yaml
           if grep -qx 'published: true' "$config"; then
             echo "すでに公開の設定になっています。"
